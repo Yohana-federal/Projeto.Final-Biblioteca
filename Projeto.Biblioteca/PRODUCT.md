@@ -157,9 +157,14 @@ Relatórios confirmados:
 
 ## 5. 📦 Estado atual dos artefatos
 
-Arquivo criado:
+Arquivos criados:
 
 - `docs/modelo-de-dados.md` — decisões, DER, tabelas, triggers, views e hipóteses.
+- `index.php` — bootstrap que conecta as partes separadas.
+- `app.php` — lógica PHP (sessão, login, busca, banco, regras e dados de demo).
+- `view.php` — HTML da interface.
+- `assets/css/style.css` — estilos.
+- `assets/js/app.js` — busca assíncrona.
 
 **Não incluído agora:** `database/schema.sql`. O DDL MySQL será criado depois, junto com a implementação do banco.
 
@@ -223,6 +228,6 @@ A tabela `notificacao` deve nascer **já com reforços**, sem a hipótese antiga
 ## 8. Próximos passos
 
 1. Criar `database/schema.sql` já com os reforços de 21 dias na tabela `notificacao`.
-2. Criar `cron/notificar_atrasos.php`.
-3. Escrever o esqueleto da **Fase 1** (login por senha + catálogo).
+2. Implementar a **Fase 2**: painel do aluno, renovação e cadastro de livros.
+3. Criar `cron/notificar_atrasos.php` (Fase 3).
 4. Validar as hipóteses **H1–H5** e **M1–M19** com o usuário conforme o desenvolvimento avança.
