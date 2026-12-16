@@ -140,7 +140,7 @@ Relatórios confirmados:
 | **H5** | Aluno com atraso em **outro** livro pode renovar um empréstimo vigente | Trigger de renovação **não** bloqueia por atraso |
 | **M1** | Renovação soma 7 dias à **data prevista atual**, não a partir do dia da renovação | `trg_renovacao_before_insert` |
 | **M2** | ISBN é único por título no catálogo | `uk_livro_isbn` |
-| **M3 / M14** | MySQL é o SGBD; os detalhes finais de ambiente/configuração ficam para depois | DDL a criar depois |
+| **M3 / M14** | MySQL é o SGBD; os detalhes finais de ambiente/configuração ficam para depois | `database/schema.sql` |
 | **M4** | PHP puro, sem framework e sem Composer por enquanto (Google adiado) | Estrutura do backend |
 | **M5** | Autenticação com **sessões PHP** (`$_SESSION`) | Controle de login |
 | **M6** | Leitor de código de barras atua como teclado (digita + Enter) | Tela de devolução |
@@ -160,23 +160,22 @@ Relatórios confirmados:
 Arquivos criados:
 
 - `docs/modelo-de-dados.md` — decisões, DER, tabelas, triggers, views e hipóteses.
+- `database/schema.sql` — DDL MySQL com tabelas, triggers, views e `sp_importar_matricula`.
 - `index.php` — bootstrap que conecta as partes separadas.
 - `app.php` — lógica PHP (sessão, login, busca, banco, regras e dados de demo).
 - `view.php` — HTML da interface.
 - `assets/css/style.css` — estilos.
 - `assets/js/app.js` — busca assíncrona.
 
-**Não incluído agora:** `database/schema.sql`. O DDL MySQL será criado depois, junto com a implementação do banco.
+### Notificação aplicada no DDL
 
-### Quando o DDL for criado
+A tabela `notificacao` nasceu **já com reforços**, sem a hipótese antiga **M18**:
 
-A tabela `notificacao` deve nascer **já com reforços**, sem a hipótese antiga **M18**:
-
-- Não usar `UNIQUE KEY uk_notificacao_atraso (emprestimo_id)`.
-- Incluir `reforco_num` e `proximo_envio_em`.
-- Usar unicidade por `(emprestimo_id, reforco_num)`.
-- Após cada envio, agendar `CURDATE() + INTERVAL 21 DAY`.
-- Parar quando `emprestimo.status = 'DEVOLVIDO'`.
+- Não usa `UNIQUE KEY uk_notificacao_atraso (emprestimo_id)`.
+- Inclui `reforco_num` e `proximo_envio_em`.
+- Usa unicidade por `(emprestimo_id, reforco_num)`.
+- Após cada envio, agenda `CURDATE() + INTERVAL 21 DAY`.
+- Para quando `emprestimo.status = 'DEVOLVIDO'`.
 
 ---
 
@@ -227,7 +226,6 @@ A tabela `notificacao` deve nascer **já com reforços**, sem a hipótese antiga
 
 ## 8. Próximos passos
 
-1. Criar `database/schema.sql` já com os reforços de 21 dias na tabela `notificacao`.
+1. Criar `cron/notificar_atrasos.php` para envio por e-mail e registro no painel.
 2. Implementar a **Fase 2**: painel do aluno, renovação e cadastro de livros.
-3. Criar `cron/notificar_atrasos.php` (Fase 3).
-4. Validar as hipóteses **H1–H5** e **M1–M19** com o usuário conforme o desenvolvimento avança.
+3. Validar as hipóteses **H1–H5** e **M1–M19** com o usuário conforme o desenvolvimento avança.

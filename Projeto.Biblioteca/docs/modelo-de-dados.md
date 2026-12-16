@@ -13,7 +13,7 @@ Este documento mantém a separação pedida: **✅ Confirmado** = regra que voc�
 - Catálogo: busca por **título, autor, assunto e ISBN**; sem capa e sem localização física.
 - Relatórios: **mais emprestados**, **atrasados por turma**, **acervo disponível** e **movimentação por mês**, atualizados a cada empréstimo ou cadastro de livro.
 - Matrícula do aluno vem de **sistema externo independente**, puxada por **API ao digitar a matrícula**.
-- **Notificação ao aluno quando a devolução atrasa.**
+- **Notificação ao aluno quando a devolução atrasa:** 1º aviso no atraso, por **e-mail + painel**, com **reforços a cada 3 semanas (21 dias) até devolver**.
 - Acesso **web**, em computador da biblioteca e celular, com login obrigatório.
 
 ## 🧪 Hipóteses aplicadas no modelo
@@ -27,11 +27,11 @@ Este documento mantém a separação pedida: **✅ Confirmado** = regra que voc�
 | **H5** | Aluno com atraso em outro livro pode renovar vigente | Trigger de renovação **não** bloqueia por atraso; o bloqueio vale só para novo empréstimo | Confirmar se foi intencional |
 | **M1** | Renovação soma 7 dias à **data prevista atual**, não a partir do dia da renovação | `trg_renovacao_before_insert` | Confirmar se a contagem reinicia hoje |
 | **M2** | ISBN é único por título no catálogo (evita duplicatas) | `uk_livro_isbn` | Confirmar se pode existir mais de um registro com o mesmo ISBN |
-| **M3** | Banco será **MySQL/MariaDB** via XAMPP | Modelo descrito aqui; DDL a criar depois | Confirmar caso use outro SGBD |
+| **M3** | Banco será **MySQL/MariaDB** via XAMPP | `database/schema.sql` | Confirmar caso use outro SGBD |
 | **M15** | A notificação é disparada por uma **rotina diária em PHP + agendador**, e não por trigger | `cron/notificar_atrasos.php` (a criar) | Confirmar se o aviso deve ser imediato ou diário |
 | **M16** | Canal inicial: **e-mail + aviso no painel** do aluno | `notificacao.destinatario`, tela do aluno | Confirmar se quer WhatsApp/SMS |
 | **M17** | Destinatário vem de `usuario.email` vinculado ao aluno | FK `notificacao.usuario_id` | Confirmar se a API externa fornece outro e-mail |
-| **M18** | **Um aviso por empréstimo** (evita repetição diária) | `uk_notificacao_atraso` | Confirmar se deseja reforço periódico |
+| **M18** | ~~Um aviso por empréstimo~~ — **descartada**: há reforços a cada 21 dias | Não usar `uk_notificacao_atraso`; usar `uk_notificacao_reforco` | — |
 | **M19** | Agendamento via **Agendador de Tarefas do Windows** | `cron/notificar_atrasos.php` | Confirmar se haverá servidor Linux/cron |
 
 ## Diagrama entidade-relacionamento
@@ -63,9 +63,9 @@ erDiagram
 | `exemplar` | Cópia física identificada por código de barras (H1) | `codigo_barras` único, `status`, `livro_id` |
 | `emprestimo` | Movimentação principal | `data_devolucao_prevista`, `status`, `renovacoes_count` |
 | `renovacao` | Histórico de prorrogações | `via` (`SITE`/`BALCAO`), `data_prevista_anterior`, `data_prevista_nova` |
-| `notificacao` | Aviso de atraso enviado ao aluno (M15–M18) | `emprestimo_id` único, `destinatario`, `mensagem`, `enviado_em` |
+| `notificacao` | Aviso de atraso com reforços (M15–M17, M20; M18 descartada) | `reforco_num`, `proximo_envio_em`, `destinatario`, `mensagem`, `enviado_em`, `uk_notificacao_reforco` |
 
-O DDL executável **será criado depois** em `database/schema.sql`. Por enquanto, este documento é a única fonte do modelo de dados.
+O DDL executável está em [`database/schema.sql`](../database/schema.sql).
 
 ## Regras garantidas por trigger
 
@@ -103,7 +103,9 @@ As views calculam na consulta, satisfazendo H4 para **relatórios** sem rotina n
 
 - Script `cron/notificar_atrasos.php` (a criar) roda diariamente e busca empréstimos `ATIVO` com `data_devolucao_prevista < CURDATE()` que ainda não têm aviso.
 - Para cada um, insere em `notificacao` com `destinatario = usuario.email`, mensagem em português e `enviado_em` preenchido após o envio.
-- `uk_notificacao_atraso` garante **um aviso por empréstimo** (M18).
+- `uk_notificacao_reforco (emprestimo_id, reforco_num)` evita aviso duplicado no mesmo ciclo.
+- Após cada envio, `proximo_envio_em = CURDATE() + INTERVAL 21 DAY` (M20).
+- A rotina para quando `emprestimo.status = 'DEVOLVIDO'`.
 - O aviso também aparece no painel do aluno (M16).
 - Dependências a confirmar: agendador do Windows (M19), canal de envio (M16) e e-mail da API (M17).
 
