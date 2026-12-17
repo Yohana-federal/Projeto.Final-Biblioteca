@@ -20,6 +20,9 @@ if (!defined('BIBLIOTECA_BOOT')) {
         <div class="user-area">
             <span>Olá, <strong><?= e((string)$user['nome']) ?></strong></span>
             <span class="badge"><?= e((string)$user['perfil']) ?></span>
+            <?php if ((string)($user['perfil'] ?? '') === 'BIBLIOTECARIO'): ?>
+                <a class="btn" href="bibliotecario.php">Painel</a>
+            <?php endif; ?>
             <a class="btn" href="index.php?route=catalogo">Catálogo</a>
             <form method="post" action="index.php" style="margin:0;">
                 <input type="hidden" name="acao" value="logout">

@@ -209,7 +209,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'perfil' => $usuario['perfil'],
                     'demo'   => true,
                 ];
-                header('Location: index.php?route=catalogo');
+
+                $destino = $usuario['perfil'] === 'BIBLIOTECARIO'
+                    ? 'bibliotecario.php'
+                    : 'index.php?route=catalogo';
+                header('Location: ' . $destino);
                 exit;
             }
 
@@ -239,7 +243,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'aluno_id' => $usuario['aluno_id'] === null ? null : (int)$usuario['aluno_id'],
                         'demo'     => false,
                     ];
-                    header('Location: index.php?route=catalogo');
+
+                    $destino = $usuario['perfil'] === 'BIBLIOTECARIO'
+                        ? 'bibliotecario.php'
+                        : 'index.php?route=catalogo';
+                    header('Location: ' . $destino);
                     exit;
                 }
             } catch (Throwable $erro) {
