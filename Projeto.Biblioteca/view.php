@@ -72,6 +72,48 @@ foreach (preg_split('/\s+/', trim($nome)) as $p) {
                 <?php endif; ?>
             </div>
             <p class="login-foot">Acesso restrito a alunos e equipe da biblioteca.</p>
+            <p class="login-foot"><a href="index.php?route=quem-somos" style="color:inherit;text-decoration:underline;">Quem somos</a> · <a href="index.php?route=como-chegar" style="color:inherit;text-decoration:underline;">Como chegar</a></p>
+        </div>
+    </div>
+
+<?php elseif (in_array($route, ['quem-somos','como-chegar'], true)): ?>
+    <div class="login-shell">
+        <div class="login-panel">
+            <div class="login-brand">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M12 6.5c-1.5-1.1-3.5-1.75-5.5-1.75H4.25A1.75 1.75 0 0 0 2.5 6.5v10.75c0 .966.784 1.75 1.75 1.75H6.5c2 0 4 .65 5.5 1.75m0-14.25c1.5-1.1 3.5-1.75 5.5-1.75h2.25c.966 0 1.75.784 1.75 1.75v10.75a1.75 1.75 0 0 1-1.75 1.75H17.5c-2 0-4 .65-5.5 1.75m0-14.25V20.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                </div>
+                <span class="brand-name">Biblioteca Escolar</span>
+            </div>
+            <div class="login-card card">
+                <?php if ($route === 'quem-somos'): ?>
+                    <div class="login-card-head">
+                        <p class="eyebrow">Institucional</p>
+                        <h1>Quem somos</h1>
+                        <p class="subtitle">A Biblioteca Escolar apoia alunos e professores com um acervo organizado e empréstimos simples e acessíveis.</p>
+                    </div>
+                    <div class="form-stack" style="gap:12px; color:var(--ink-soft); line-height:1.7;">
+                        <p>Nosso objetivo é incentivar a leitura e facilitar o acesso aos livros da escola, com consulta ao catálogo e acompanhamento de empréstimos pela internet.</p>
+                        <p>Atendimento e empréstimos são realizados pela equipe da biblioteca no balcão.</p>
+                    </div>
+                <?php else: ?>
+                    <div class="login-card-head">
+                        <p class="eyebrow">Institucional</p>
+                        <h1>Como chegar</h1>
+                        <p class="subtitle">Estamos dentro da escola, prontos para receber você.</p>
+                    </div>
+                    <div class="form-stack" style="gap:12px; color:var(--ink-soft); line-height:1.7;">
+                        <p><strong style="color:var(--ink);">Endereço:</strong> (preencha com o endereço da escola)</p>
+                        <p><strong style="color:var(--ink);">Horário:</strong> em horário de funcionamento da escola.</p>
+                        <p><strong style="color:var(--ink);">Contato:</strong> procure a equipe da biblioteca no balcão.</p>
+                    </div>
+                <?php endif; ?>
+                <div style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;">
+                    <a class="btn-primary" href="index.php?route=login" style="text-decoration:none;">Entrar no sistema</a>
+                    <a class="btn-secondary" href="index.php?route=<?= $route === 'quem-somos' ? 'como-chegar' : 'quem-somos' ?>" style="text-decoration:none;"><?= $route === 'quem-somos' ? 'Como chegar' : 'Quem somos' ?></a>
+                </div>
+            </div>
+            <p class="login-foot"><a href="index.php?route=login" style="color:inherit;text-decoration:underline;">Voltar ao login</a></p>
         </div>
     </div>
 

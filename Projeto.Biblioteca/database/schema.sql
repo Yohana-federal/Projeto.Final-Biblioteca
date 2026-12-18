@@ -167,6 +167,7 @@ CREATE TABLE notificacao (
   mensagem VARCHAR(500) NOT NULL,
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   enviado_em DATETIME NULL,
+  lido_em DATETIME NULL,
   proximo_envio_em DATE NULL,
   UNIQUE KEY uk_notificacao_reforco (emprestimo_id, reforco_num),
   KEY idx_notificacao_usuario (usuario_id),

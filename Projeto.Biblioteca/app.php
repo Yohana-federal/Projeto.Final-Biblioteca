@@ -201,7 +201,7 @@ $pdo = conectar();
 $demo = ($pdo === null);
 
 $route = (string)($_GET['route'] ?? 'login');
-$rotasPublicas = ['login'];
+$rotasPublicas = ['login', 'quem-somos', 'como-chegar'];
 $rotasAluno = ['catalogo', 'painel', 'avisos'];
 if (!in_array($route, array_merge($rotasPublicas, $rotasAluno), true)) {
     $route = 'login';
@@ -387,6 +387,9 @@ $user = $_SESSION['user'] ?? null;
 if (in_array($route, $rotasAluno, true) && $user === null) {
     header('Location: index.php?route=login');
     exit;
+}
+if (in_array($route, $rotasPublicas, true) && $route !== 'login' && $user === null) {
+    // páginas públicas: acesso permitido sem login
 }
 if ($route === 'login' && $user !== null) {
     $destino = ($user['perfil'] ?? '') === 'BIBLIOTECARIO' ? 'bibliotecario.php' : 'index.php?route=painel';
