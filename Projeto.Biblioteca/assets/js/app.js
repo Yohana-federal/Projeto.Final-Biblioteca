@@ -1,77 +1,63 @@
 (function () {
-    'use strict';
+  'use strict';
 
-    const form = document.getElementById('formBusca');
-    const campo = document.getElementById('campo');
-    const q = document.getElementById('q');
-    const tbody = document.getElementById('resultados');
-    const toast = document.getElementById('toast');
-    let timer = null;
+  const toast = document.getElementById('toast');
+  if (toast) {
+    setTimeout(function () { toast.classList.remove('show'); }, 4200);
+  }
 
-    function mostrarToast(mensagem) {
-        let alvo = toast;
-
-        if (!alvo) {
-            alvo = document.createElement('div');
-            alvo.id = 'toast';
-            alvo.className = 'toast';
-            alvo.setAttribute('role', 'alert');
-            document.body.appendChild(alvo);
-        }
-
-        alvo.textContent = mensagem;
-        alvo.classList.add('show');
-
-        setTimeout(function () {
-            alvo.classList.remove('show');
-        }, 4000);
-    }
-
-    if (toast) {
-        setTimeout(function () {
-            toast.classList.remove('show');
-        }, 4500);
-    }
-
-    if (!form || !campo || !q || !tbody) {
-        return;
-    }
-
-    function atualizar() {
-        const params = new URLSearchParams({
-            route: 'catalogo',
-            ajax: '1',
-            campo: campo.value,
-            q: q.value
-        });
-
-        fetch('index.php?' + params.toString(), {
-            headers: { 'X-Requested-With': 'fetch' }
-        })
-            .then(function (resposta) {
-                if (!resposta.ok) {
-                    throw new Error('Falha na busca');
-                }
-                return resposta.json();
-            })
-            .then(function (dados) {
-                tbody.innerHTML = dados.html;
-            })
-            .catch(function () {
-                mostrarToast('Não foi possível atualizar a busca. Tente novamente.');
-            });
-    }
-
-    q.addEventListener('input', function () {
-        clearTimeout(timer);
-        timer = setTimeout(atualizar, 250);
+  // menu mobile (sidebar)
+  const menuBtn = document.getElementById('mobileMenu');
+  const sidebar = document.querySelector('.sidebar');
+  if (menuBtn && sidebar) {
+    menuBtn.addEventListener('click', function () {
+      const open = sidebar.classList.toggle('open');
+      menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
-
-    campo.addEventListener('change', atualizar);
-
-    form.addEventListener('submit', function (evento) {
-        evento.preventDefault();
-        clearTimeout(timer);
-        atualizar();
+    document.addEventListener('click', function (ev) {
+      if (!sidebar.classList.contains('open')) return;
+      if (sidebar.contains(ev.target) || menuBtn.contains(ev.target)) return;
+      sidebar.classList.remove('open');
+      menuBtn.setAttribute('aria-expanded', 'false');
     });
+  }
+
+  // busca ao vivo (somente no catálogo)
+  const form = document.getElementById('formBusca');
+  const campo = document.getElementById('campo');
+  const q = document.getElementById('q');
+  const tbody = document.getElementById('resultados');
+  if (!form || !campo || !q || !tbody) return;
+
+  let timer = null;
+  let ultimo = '';
+
+  function buscarAgora() {
+    const params = new URLSearchParams();
+    params.set('route', 'catalogo');
+    params.set('ajax', '1');
+    params.set('campo', campo.value);
+    params.set('q', q.value);
+    const url = 'index.php?' + params.toString();
+    if (url === ultimo) return;
+    ultimo = url;
+
+    fetch(url, { headers: { 'X-Requested-With': 'fetch' } })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (data) {
+        if (typeof data.html === 'string') { tbody.innerHTML = data.html; }
+      })
+      .catch(function () { /* silencioso: a busca normal por submit continua funcionando */ });
+  }
+
+  q.addEventListener('input', function () {
+    clearTimeout(timer);
+    timer = setTimeout(buscarAgora, 280);
+  });
+  campo.addEventListener('change', function () { buscarAgora(); });
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    clearTimeout(timer);
+    buscarAgora();
+  });
 })();
