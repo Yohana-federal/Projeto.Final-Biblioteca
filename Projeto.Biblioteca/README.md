@@ -10,7 +10,7 @@ Nesta primeira fase estão implementados:
 - Busca assíncrona com `fetch`, sem recarregar a página.
 - Mensagens amigáveis em português e layout responsivo.
 
-Também estão implementados: painel do aluno com renovação, área do bibliotecário (cadastro de livros, empréstimos, devoluções e relatórios) e notificações de atraso com reforços a cada 21 dias. Login com Google fica para uma próxima fase. As decisões completas estão em [`PRODUCT.md`](PRODUCT.md) e [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md).
+Também estão implementados: painel do aluno com renovação, área do bibliotecário (cadastro de livros, empréstimos, devoluções e relatórios) e notificações de atraso (reforços a cada 21 dias) e de devolução registrada ao aluno. Login com Google fica para uma próxima fase. As decisões completas estão em [`PRODUCT.md`](PRODUCT.md) e [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md).
 
 ## Estrutura de arquivos
 

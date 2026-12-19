@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulação — Parte do Aluno | Biblioteca Escolar</title>
+<style>
+  body { margin:0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; background:#695541; color:#3D3128; line-height:1.6; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 18px 56px; }
+  h1 { color:#F7E8CF; font-size: clamp(1.5rem, 5vw, 2.1rem); margin: 0 0 8px; }
+  .intro { color:#E6D9C8; margin: 0 0 28px; }
+  section { background:#F3DEBD; border:1px solid #D6C4A5; border-radius:14px; padding:20px; margin-bottom:22px; box-shadow:0 8px 18px rgba(61,49,40,.18); }
+  h2 { margin:0 0 6px; font-size:1.15rem; }
+  p { margin:0 0 14px; color:#6B5A49; }
+  img { display:block; width:100%; height:auto; border:1px solid #D6C4A5; border-radius:10px; }
+  .nota { color:#E6D9C8; font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Simulação — Parte do Aluno</h1>
+  <p class="intro">Capturas reais da execução no navegador (Edge via CDP, em 19/12/2026), usando uma aluna e um livro de teste criados só para a simulação — os dados foram removidos ao final. O bibliotecário emprestou o livro “ZZZ Revisao Teste” para a aluna de teste e, no meio da jornada, registrou a devolução.</p>
+
+  <section>
+    <h2>1. Login</h2>
+    <p>A aluna acessa com e-mail e senha. No topo já aparece a barra de acessibilidade (tamanho do texto e contraste).</p>
+    <img src="01-login.png" alt="Tela de login da Biblioteca Escolar com e-mail, senha e barra de acessibilidade">
+  </section>
+
+  <section>
+    <h2>2. Meus empréstimos</h2>
+    <p>Após entrar, ela vê o livro emprestado (“No prazo”, devolução prevista em 26/12/2026, 0/3 renovações) e os cartões de estatísticas.</p>
+    <img src="02-meus-emprestimos.png" alt="Painel do aluno com o livro emprestado e situação No prazo">
+  </section>
+
+  <section>
+    <h2>3. Renovação</h2>
+    <p>Ao renovar, o toast verde confirma: “Renovação feita com sucesso. Novo prazo: 02/01/2027. Restam 2 de 3 renovações.” — e a tabela passa a 1/3.</p>
+    <img src="03-renovado.png" alt="Painel após renovar, com toast verde de sucesso e prazo 02/01/2027">
+  </section>
+
+  <section>
+    <h2>4. Catálogo</h2>
+    <p>Na busca por “ZZZ”, o catálogo encontra o livro — como o exemplar está com ela, aparece “Indisponível (0/1)”.</p>
+    <img src="04-catalogo.png" alt="Catálogo com busca ZZZ e o livro de teste indisponível">
+  </section>
+
+  <section>
+    <h2>5. Aviso de devolução</h2>
+    <p>Depois que o bibliotecário registra a devolução, a aluna recebe o aviso não lido (badge “1” no menu): “Devolução registrada: o livro … foi devolvido em 19/12/2026”, com o botão “Marcar como lido”.</p>
+    <img src="05-aviso-devolucao.png" alt="Página Avisos com a notificação de devolução não lida e badge no menu">
+  </section>
+
+  <section>
+    <h2>6. Aviso marcado como lido</h2>
+    <p>Ao marcar como lido, o botão some, o item ganha o rótulo “Lido” e o badge desaparece do menu.</p>
+    <img src="06-marcado-lido.png" alt="Aviso de devolução marcado como lido">
+  </section>
+
+  <section>
+    <h2>7. Painel final</h2>
+    <p>O empréstimo aparece como “Devolvido”, as estatísticas voltam a 0 ativos/atrasados/não lidos e a ação “Renovar” não é mais oferecida.</p>
+    <img src="07-painel-final.png" alt="Painel final com o empréstimo marcado como Devolvido">
+  </section>
+
+  <p class="nota">Simulação executada em 19/12/2026 contra o site no Apache local. Os dados de teste foram apagados após as capturas; o acervo e os usuários reais não foram alterados.</p>
+</main>
+</body>
+</html>

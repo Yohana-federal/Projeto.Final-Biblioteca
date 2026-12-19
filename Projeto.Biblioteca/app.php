@@ -206,7 +206,8 @@ if (empty($_SESSION['csrf'])) {
 $pdo = conectar();
 $demo = ($pdo === null);
 
-$route = (string)($_GET['route'] ?? 'login');
+$routeBruto = $_GET['route'] ?? 'login';
+$route = is_string($routeBruto) ? $routeBruto : 'login';
 $rotasPublicas = ['login', 'quem-somos', 'como-chegar'];
 $rotasAluno = ['catalogo', 'painel', 'avisos'];
 if (!in_array($route, array_merge($rotasPublicas, $rotasAluno), true)) {
@@ -422,8 +423,10 @@ if ($route === 'login' && $user !== null) {
     exit;
 }
 
-$campo = campoValido((string)($_GET['campo'] ?? 'titulo'));
-$q = trim((string)($_GET['q'] ?? ''));
+$campoBruto = $_GET['campo'] ?? 'titulo';
+$campo = campoValido(is_string($campoBruto) ? $campoBruto : 'titulo');
+$qBruto = $_GET['q'] ?? '';
+$q = trim(is_string($qBruto) ? $qBruto : '');
 $rows = [];
 $meusEmprestimos = [];
 $avisos = [];

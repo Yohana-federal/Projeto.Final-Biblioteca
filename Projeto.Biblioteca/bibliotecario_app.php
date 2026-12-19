@@ -96,6 +96,46 @@ function quantidadeValida(string $quantidade): bool
 {
     return ctype_digit($quantidade) && (int)$quantidade >= 1 && (int)$quantidade <= 50;
 }
+function enviarEmail(string $destinatario, string $assunto, string $mensagem): bool
+{
+    $headers = "Content-Type: text/plain; charset=UTF-8\r\n";
+    $headers .= "From: biblioteca@escola.local\r\n";
+    return @mail($destinatario, $assunto, $mensagem, $headers);
+}
+function notificarDevolucaoDb(PDO $pdo, int $emprestimoId): void
+{
+    try {
+        $stmtEmp = $pdo->prepare("SELECT e.aluno_id, l.titulo FROM emprestimo e JOIN exemplar ex ON ex.id = e.exemplar_id JOIN livro l ON l.id = ex.livro_id WHERE e.id = :id LIMIT 1");
+        $stmtEmp->execute([':id' => $emprestimoId]);
+        $empNotif = $stmtEmp->fetch();
+        if (!$empNotif) { return; }
+        $stmtUsr = $pdo->prepare('SELECT id, email FROM usuario WHERE aluno_id = :aid AND ativo = 1 ORDER BY id LIMIT 1');
+        $stmtUsr->execute([':aid' => (int)$empNotif['aluno_id']]);
+        $usrNotif = $stmtUsr->fetch();
+        if (!$usrNotif) { return; }
+        $mensagem = 'Devolução registrada: o livro "' . (string)$empNotif['titulo'] . '" foi devolvido em ' . date('d/m/Y') . '. Obrigado pela devolução!';
+        $agora = date('Y-m-d H:i:s');
+        $insNotif = $pdo->prepare("INSERT INTO notificacao (emprestimo_id, usuario_id, reforco_num, destinatario, mensagem, criado_em, enviado_em, proximo_envio_em) VALUES (:eid, :uid, 0, :dest, :msg, :criado, NULL, NULL) ON DUPLICATE KEY UPDATE mensagem = VALUES(mensagem), destinatario = VALUES(destinatario), lido_em = NULL");
+        $insNotif->execute([':eid' => $emprestimoId, ':uid' => (int)$usrNotif['id'], ':dest' => (string)$usrNotif['email'], ':msg' => $mensagem, ':criado' => $agora]);
+        if (enviarEmail((string)$usrNotif['email'], 'Devolução registrada - Biblioteca Escolar', $mensagem)) {
+            $pdo->prepare('UPDATE notificacao SET enviado_em = :enviado WHERE emprestimo_id = :eid AND reforco_num = 0')->execute([':enviado' => $agora, ':eid' => $emprestimoId]);
+        }
+    } catch (Throwable $erro) {
+        // notificação é complementar: nunca bloqueia a devolução
+    }
+}
+function notificarDevolucaoDemo(array $emp): void
+{
+    if (!isset($_SESSION['demo_avisos']) || !is_array($_SESSION['demo_avisos'])) { $_SESSION['demo_avisos'] = []; }
+    $maxId = 0;
+    foreach ($_SESSION['demo_avisos'] as $a) { $maxId = max($maxId, (int)($a['id'] ?? 0)); }
+    $_SESSION['demo_avisos'][] = [
+        'id' => $maxId + 1,
+        'lido' => false,
+        'mensagem' => 'Devolução registrada: o livro "' . (string)($emp['titulo'] ?? '') . '" foi devolvido em ' . date('d/m/Y') . '. Obrigado pela devolução!',
+        'criado_em' => date('Y-m-d H:i:s'),
+    ];
+}
 
 function garantirDemoState(): void
 {
@@ -233,7 +273,8 @@ if (($user['perfil'] ?? '') !== 'BIBLIOTECARIO') {
 
 garantirDemoState();
 
-$sec = (string)($_GET['sec'] ?? 'painel');
+$secBruto = $_GET['sec'] ?? 'painel';
+$sec = is_string($secBruto) ? $secBruto : 'painel';
 $permitidas = ['painel', 'cadastro', 'emprestimo', 'devolucao', 'relatorios', 'livros', 'livro_detalhe', 'livro_novo', 'livro_editar', 'emprestimos', 'emprestimo_detalhe', 'emprestimo_novo', 'emprestimo_editar'];
 if (!in_array($sec, $permitidas, true)) { $sec = 'painel'; }
 // compat: rota antiga do formulário aponta para o CRUD
@@ -517,7 +558,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
 
     } elseif ($acao === 'buscar_matricula') {
-        $sec = in_array((string)($_GET['sec'] ?? ''), ['emprestimo_novo','emprestimo_editar','emprestimo'], true) ? (string)$_GET['sec'] : 'emprestimo';
+        $secBrutoBusca = $_GET['sec'] ?? '';
+        $sec = in_array($secBrutoBusca, ['emprestimo_novo','emprestimo_editar','emprestimo'], true) ? $secBrutoBusca : 'emprestimo';
         if ($sec === 'emprestimo_editar') { $formEmprestimo['id'] = (int)($_POST['id'] ?? ($_GET['id'] ?? 0)); $formEmprestimo['data_prevista'] = trim((string)($_POST['data_prevista'] ?? '')); $formEmprestimo['status'] = strtoupper(trim((string)($_POST['status'] ?? 'ATIVO'))); }
         $formEmprestimo['matricula'] = trim((string)($_POST['matricula'] ?? ''));
         $formEmprestimo['codigo_barras'] = trim((string)($_POST['codigo_barras'] ?? ''));
@@ -656,6 +698,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['demo_emprestimos'][$iEmp]['status'] = $formEmprestimo['status'];
                     recalcularDisponibilidadeDemoPorTitulo($oldTitulo);
                     recalcularDisponibilidadeDemoPorTitulo((string)$_SESSION['demo_exemplares'][$idxExNovo]['titulo']);
+                    if ($oldStatus === 'ATIVO' && $formEmprestimo['status'] === 'DEVOLVIDO') { notificarDevolucaoDemo($_SESSION['demo_emprestimos'][$iEmp]); }
                     setFlash('Empréstimo atualizado com sucesso.', 'ok');
                     header('Location: bibliotecario.php?sec=emprestimo_detalhe&id=' . $id);
                     exit;
@@ -719,6 +762,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $pdo->prepare("UPDATE exemplar SET status = 'DISPONIVEL' WHERE id = :id")->execute([':id' => $exNovoId]);
                         }
                         $pdo->commit();
+                        if ((string)$empAtual['status'] === 'ATIVO' && $formEmprestimo['status'] === 'DEVOLVIDO') { notificarDevolucaoDb($pdo, $id); }
                         setFlash('Empréstimo atualizado com sucesso.', 'ok');
                         header('Location: bibliotecario.php?sec=emprestimo_detalhe&id=' . $id);
                         exit;
@@ -784,6 +828,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (strcasecmp($emp['codigo_barras'], $formDevolucao['codigo_barras']) === 0 && $emp['status'] === 'ATIVO') {
                         $_SESSION['demo_emprestimos'][$i]['status'] = 'DEVOLVIDO';
                         $_SESSION['demo_exemplares'][$idxEx]['status'] = 'DISPONIVEL';
+                        notificarDevolucaoDemo($emp);
                         $achou = true;
                         setFlash('Devolução registrada para "' . $emp['titulo'] . '" (' . $emp['aluno_nome'] . ').', 'ok');
                         $formDevolucao['codigo_barras'] = '';
@@ -802,6 +847,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmtUp = $pdo->prepare("UPDATE emprestimo SET status = 'DEVOLVIDO', data_devolucao_real = NOW() WHERE id = :id");
                 $stmtUp->execute([':id' => (int)$emp['id']]);
                 $pdo->commit();
+                notificarDevolucaoDb($pdo, (int)$emp['id']);
                 setFlash('Devolução registrada com sucesso.', 'ok');
                 $formDevolucao['codigo_barras'] = '';
             } catch (Throwable $erro) {
