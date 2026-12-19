@@ -11,7 +11,13 @@ if (!defined('BIBLIOTECA_BOOT')) {
     exit;
 }
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
+}
 session_start();
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: same-origin');
 date_default_timezone_set('America/Sao_Paulo');
 
 /* ============================================================
@@ -70,7 +76,25 @@ function fmtData(string $data): string
 }
 function gerarCodigoBarras(string $prefixo = 'BIB'): string
 {
-    return $prefixo . '-' . date('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(2)));
+    return $prefixo . '-' . date('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(6)));
+}
+function anoValido(string $ano): bool
+{
+    return $ano === '' || (ctype_digit($ano) && (int)$ano >= 1500 && (int)$ano <= 2100);
+}
+function dataValidaYmd(string $data): bool
+{
+    $dt = DateTimeImmutable::createFromFormat('Y-m-d', $data);
+    return $dt !== false && $dt->format('Y-m-d') === $data;
+}
+function livroCamposExcedem(string $titulo, string $autor, string $assunto, string $editora, string $isbn): bool
+{
+    return mb_strlen($titulo, 'UTF-8') > 200 || mb_strlen($autor, 'UTF-8') > 150
+        || mb_strlen($assunto, 'UTF-8') > 150 || mb_strlen($editora, 'UTF-8') > 120 || strlen($isbn) > 20;
+}
+function quantidadeValida(string $quantidade): bool
+{
+    return ctype_digit($quantidade) && (int)$quantidade >= 1 && (int)$quantidade <= 50;
 }
 
 function garantirDemoState(): void
@@ -99,6 +123,7 @@ function garantirDemoState(): void
             ['codigo' => 'BIB-000004', 'titulo' => 'Memorial do Convento', 'status' => 'EMPRESTADO'],
             ['codigo' => 'BIB-000005', 'titulo' => 'Memorial do Convento', 'status' => 'EMPRESTADO'],
             ['codigo' => 'BIB-000006', 'titulo' => 'O Pequeno Príncipe', 'status' => 'DISPONIVEL'],
+            ['codigo' => 'BIB-000007', 'titulo' => 'O Pequeno Príncipe', 'status' => 'EMPRESTADO'],
         ];
     }
     if (!isset($_SESSION['demo_emprestimos']) || !is_array($_SESSION['demo_emprestimos'])) {
@@ -166,22 +191,25 @@ function demoEmprestimoPorId(int $id): ?array
     }
     return null;
 }
+function isbnJaCadastradoDemo(string $isbn, int $excetoId = 0): bool
+{
+    if ($isbn === '') { return false; }
+    foreach ($_SESSION['demo_livros'] as $l) {
+        if ((int)($l['id'] ?? 0) !== $excetoId && (string)($l['isbn'] ?? '') === $isbn) { return true; }
+    }
+    return false;
+}
 function recalcularDisponibilidadeDemoPorTitulo(string $titulo): void
 {
-    // mantém consistência simples: ajusta disponiveis dos livros com mesmo título
+    // O total do livro é preservado (a lista de exemplares do demo é parcial);
+    // apenas os disponíveis são ajustados: total - exemplares emprestados do título.
     foreach ($_SESSION['demo_livros'] as $i => $livro) {
         if ((string)($livro['titulo'] ?? '') !== $titulo) { continue; }
-        $total = 0; $disp = 0;
+        $emprestados = 0;
         foreach ($_SESSION['demo_exemplares'] as $ex) {
-            if ((string)($ex['titulo'] ?? '') === $titulo) {
-                $total++;
-                if ((string)($ex['status'] ?? '') === 'DISPONIVEL') { $disp++; }
-            }
+            if ((string)($ex['titulo'] ?? '') === $titulo && (string)($ex['status'] ?? '') === 'EMPRESTADO') { $emprestados++; }
         }
-        if ($total > 0) {
-            $_SESSION['demo_livros'][$i]['total'] = $total;
-            $_SESSION['demo_livros'][$i]['disponiveis'] = $disp;
-        }
+        $_SESSION['demo_livros'][$i]['disponiveis'] = max(0, (int)($livro['total'] ?? 0) - $emprestados);
     }
 }
 
@@ -233,6 +261,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         setFlash('Sessão expirada. Recarregue a página e tente novamente.');
     } elseif ($acao === 'logout') {
         $_SESSION = [];
+        if (ini_get('session.use_cookies')) {
+            setcookie(session_name(), '', time() - 42000, '/', '', false, true);
+        }
         session_destroy();
         header('Location: index.php?route=login');
         exit;
@@ -249,6 +280,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($formCadastro['titulo'] === '' || $formCadastro['autor'] === '') {
             setFlash('Preencha pelo menos título e autor.');
+        } elseif (!anoValido($formCadastro['ano_publicacao'])) {
+            setFlash('Ano de publicação inválido (use um ano entre 1500 e 2100).');
+        } elseif (livroCamposExcedem($formCadastro['titulo'], $formCadastro['autor'], $formCadastro['assunto'], $formCadastro['editora'], $formCadastro['isbn'])) {
+            setFlash('Algum campo excede o tamanho máximo: título 200, autor 150, assunto 150, editora 120 ou ISBN 20 caracteres.');
+        } elseif (!quantidadeValida($formCadastro['quantidade'])) {
+            setFlash('Quantidade de exemplares inválida (use um número inteiro de 1 a 50).');
+        } elseif ($demo && isbnJaCadastradoDemo($formCadastro['isbn'])) {
+            setFlash('Já existe um livro com este ISBN.');
         } elseif ($demo) {
             $novoId = (int)$_SESSION['demo_next_livro_id']++;
             $_SESSION['demo_livros'][] = [
@@ -294,7 +333,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $formCadastro = ['titulo' => '', 'autor' => '', 'assunto' => '', 'isbn' => '', 'editora' => '', 'ano_publicacao' => '', 'quantidade' => '1'];
             } catch (Throwable $erro) {
                 if ($pdo->inTransaction()) { $pdo->rollBack(); }
-                setFlash('Não foi possível cadastrar o livro. Verifique os dados e tente novamente.');
+                setFlash(strpos($erro->getMessage(), 'uk_livro_isbn') !== false ? 'Já existe um livro com este ISBN.' : 'Não foi possível cadastrar o livro. Verifique os dados e tente novamente.');
             }
         }
 
@@ -311,6 +350,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($formLivro['titulo'] === '' || $formLivro['autor'] === '') {
             setFlash('Preencha pelo menos título e autor.');
+        } elseif (!anoValido($formLivro['ano_publicacao'])) {
+            setFlash('Ano de publicação inválido (use um ano entre 1500 e 2100).');
+        } elseif (livroCamposExcedem($formLivro['titulo'], $formLivro['autor'], $formLivro['assunto'], $formLivro['editora'], $formLivro['isbn'])) {
+            setFlash('Algum campo excede o tamanho máximo: título 200, autor 150, assunto 150, editora 120 ou ISBN 20 caracteres.');
+        } elseif (!quantidadeValida($formLivro['quantidade'])) {
+            setFlash('Quantidade de exemplares inválida (use um número inteiro de 1 a 50).');
+        } elseif ($demo && isbnJaCadastradoDemo($formLivro['isbn'])) {
+            setFlash('Já existe um livro com este ISBN.');
         } elseif ($demo) {
             $novoId = (int)$_SESSION['demo_next_livro_id']++;
             $_SESSION['demo_livros'][] = [
@@ -348,7 +395,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             } catch (Throwable $erro) {
                 if ($pdo->inTransaction()) { $pdo->rollBack(); }
-                setFlash('Não foi possível cadastrar o livro. Verifique os dados.');
+                setFlash(strpos($erro->getMessage(), 'uk_livro_isbn') !== false ? 'Já existe um livro com este ISBN.' : 'Não foi possível cadastrar o livro. Verifique os dados.');
             }
         }
 
@@ -367,16 +414,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
         if ($id <= 0 || $formLivro['titulo'] === '' || $formLivro['autor'] === '') {
             setFlash('Preencha pelo menos título e autor.');
+        } elseif (!anoValido($formLivro['ano_publicacao'])) {
+            setFlash('Ano de publicação inválido (use um ano entre 1500 e 2100).');
+        } elseif (livroCamposExcedem($formLivro['titulo'], $formLivro['autor'], $formLivro['assunto'], $formLivro['editora'], $formLivro['isbn'])) {
+            setFlash('Algum campo excede o tamanho máximo: título 200, autor 150, assunto 150, editora 120 ou ISBN 20 caracteres.');
+        } elseif ($demo && isbnJaCadastradoDemo($formLivro['isbn'], $id)) {
+            setFlash('Já existe um livro com este ISBN.');
         } elseif ($demo) {
             $ok = false;
             foreach ($_SESSION['demo_livros'] as $i => $l) {
                 if ((int)$l['id'] === $id) {
+                    $tituloAntigo = (string)$l['titulo'];
                     $_SESSION['demo_livros'][$i]['titulo'] = $formLivro['titulo'];
                     $_SESSION['demo_livros'][$i]['autor'] = $formLivro['autor'];
                     $_SESSION['demo_livros'][$i]['assunto'] = $formLivro['assunto'];
                     $_SESSION['demo_livros'][$i]['isbn'] = $formLivro['isbn'];
                     $_SESSION['demo_livros'][$i]['editora'] = $formLivro['editora'];
                     $_SESSION['demo_livros'][$i]['ano_publicacao'] = $formLivro['ano_publicacao'];
+                    if ($tituloAntigo !== '' && $tituloAntigo !== $formLivro['titulo']) {
+                        foreach ($_SESSION['demo_exemplares'] as $jEx => $exDemo) {
+                            if ((string)($exDemo['titulo'] ?? '') === $tituloAntigo) { $_SESSION['demo_exemplares'][$jEx]['titulo'] = $formLivro['titulo']; }
+                        }
+                        foreach ($_SESSION['demo_emprestimos'] as $jEmp => $empDemo) {
+                            if ((string)($empDemo['titulo'] ?? '') === $tituloAntigo) { $_SESSION['demo_emprestimos'][$jEmp]['titulo'] = $formLivro['titulo']; }
+                        }
+                        recalcularDisponibilidadeDemoPorTitulo($formLivro['titulo']);
+                    }
                     $ok = true; break;
                 }
             }
@@ -384,6 +447,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setFlash('Livro não encontrado.');
         } else {
             try {
+                $stmtChkLivro = $pdo->prepare('SELECT COUNT(*) FROM livro WHERE id = :id');
+                $stmtChkLivro->execute([':id' => $id]);
+                if ((int)$stmtChkLivro->fetchColumn() === 0) { throw new RuntimeException('Livro não encontrado.'); }
                 $stmt = $pdo->prepare('UPDATE livro SET isbn=:isbn,titulo=:titulo,autor=:autor,assunto=:assunto,editora=:editora,ano_publicacao=:ano WHERE id=:id');
                 $stmt->execute([
                     ':isbn' => $formLivro['isbn'] !== '' ? $formLivro['isbn'] : null,
@@ -398,7 +464,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: bibliotecario.php?sec=livro_detalhe&id=' . $id);
                 exit;
             } catch (Throwable $erro) {
-                setFlash('Não foi possível atualizar o livro.');
+                $msgErroLivro = $erro->getMessage();
+                if ($msgErroLivro === 'Livro não encontrado.') { setFlash('Livro não encontrado.'); }
+                elseif (strpos($msgErroLivro, 'uk_livro_isbn') !== false) { setFlash('Já existe um livro com este ISBN.'); }
+                else { setFlash('Não foi possível atualizar o livro.'); }
             }
         }
 
@@ -419,10 +488,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         } else {
             try {
+                $stmtLivro = $pdo->prepare('SELECT COUNT(*) FROM livro WHERE id = :id');
+                $stmtLivro->execute([':id' => $id]);
                 $stmt = $pdo->prepare("SELECT COUNT(*) FROM exemplar e JOIN emprestimo em ON em.exemplar_id = e.id AND em.status='ATIVO' WHERE e.livro_id = :id");
                 $stmt->execute([':id' => $id]);
-                if ((int)$stmt->fetchColumn() > 0) {
+                $ativosLivro = (int)$stmt->fetchColumn();
+                $stmtHist = $pdo->prepare('SELECT COUNT(*) FROM exemplar e JOIN emprestimo em ON em.exemplar_id = e.id WHERE e.livro_id = :id');
+                $stmtHist->execute([':id' => $id]);
+                if ((int)$stmtLivro->fetchColumn() === 0) {
+                    setFlash('Livro não encontrado.');
+                } elseif ($ativosLivro > 0) {
                     setFlash('Não é possível excluir: há exemplar emprestado deste livro.');
+                } elseif ((int)$stmtHist->fetchColumn() > 0) {
+                    setFlash('Não é possível excluir: este livro possui empréstimos registrados.');
                 } else {
                     $pdo->beginTransaction();
                     $pdo->prepare('DELETE FROM exemplar WHERE livro_id = :id')->execute([':id' => $id]);
@@ -455,6 +533,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->execute([':mat' => $formEmprestimo['matricula']]);
                 $alunoEncontrado = $stmt->fetch() ?: null;
                 if ($alunoEncontrado === null) { setFlash('Matrícula não encontrada no cadastro local. A importação pela API será configurada depois.'); }
+                elseif ((string)($alunoEncontrado['situacao'] ?? 'ATIVO') !== 'ATIVO') { setFlash('Aluno localizado no cadastro local: ' . $alunoEncontrado['nome'] . '. Situação inativa: não é possível emprestar.'); }
                 else { setFlash('Aluno localizado no cadastro local: ' . $alunoEncontrado['nome'] . '.', 'ok'); }
             } catch (Throwable $erro) {
                 setFlash('Não foi possível consultar a matrícula.');
@@ -492,7 +571,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             try {
                 $pdo->beginTransaction();
-                $stmtAluno = $pdo->prepare("SELECT id, nome FROM aluno WHERE matricula = :mat AND situacao = 'ATIVO' LIMIT 1");
+                $stmtAluno = $pdo->prepare("SELECT id, matricula, nome, turma, situacao FROM aluno WHERE matricula = :mat AND situacao = 'ATIVO' LIMIT 1");
                 $stmtAluno->execute([':mat' => $formEmprestimo['matricula']]);
                 $aluno = $stmtAluno->fetch();
                 if (!$aluno) { throw new RuntimeException('Matrícula não encontrada ou inativa.'); }
@@ -506,13 +585,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $novoId = (int)$pdo->lastInsertId();
                 $pdo->commit();
                 if ($acao === 'emprestimo_criar') { setFlash('Empréstimo registrado com sucesso.', 'ok'); header('Location: bibliotecario.php?sec=emprestimo_detalhe&id=' . $novoId); exit; }
+                $alunoEncontrado = $aluno;
                 setFlash('Empréstimo registrado com sucesso. Prazo: 7 dias.', 'ok');
                 $formEmprestimo['codigo_barras'] = '';
             } catch (Throwable $erro) {
                 if ($pdo->inTransaction()) { $pdo->rollBack(); }
                 $msg = $erro->getMessage();
                 $mensagensConhecidas = ['Limite de 2 livros por aluno atingido.', 'Aluno com livro atrasado: novo emprestimo bloqueado.', 'Matrícula não encontrada ou inativa.', 'Código de barras não encontrado.', 'Este exemplar não está disponível para empréstimo.'];
-                setFlash(in_array($msg, $mensagensConhecidas, true) ? $msg : 'Não foi possível registrar o empréstimo.');
+                if (strpos($msg, 'Limite de 2 livros') !== false) {
+                    setFlash('Limite de 2 livros por aluno atingido.');
+                } elseif (strpos($msg, 'livro atrasado') !== false && strpos($msg, 'bloqueado') !== false) {
+                    setFlash('Aluno com livro atrasado: novo empréstimo bloqueado.');
+                } elseif (in_array($msg, $mensagensConhecidas, true)) {
+                    setFlash($msg);
+                } else {
+                    setFlash('Não foi possível registrar o empréstimo.');
+                }
             }
         }
     } elseif ($acao === 'emprestimo_atualizar') {
@@ -529,6 +617,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setFlash('Preencha matrícula, código de barras e data prevista.');
         } elseif (!in_array($formEmprestimo['status'], ['ATIVO','DEVOLVIDO'], true)) {
             setFlash('Status inválido.');
+        } elseif (!dataValidaYmd($formEmprestimo['data_prevista'])) {
+            setFlash('Data prevista inválida.');
         } elseif ($demo) {
             foreach ($_SESSION['demo_emprestimos'] as $iEmp => $emp) {
                 if ((int)$emp['id'] === $id) {
@@ -536,6 +626,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($aluno === null) { setFlash('Matrícula não encontrada.'); break; }
                     $idxExNovo = acharExemplarDemo($formEmprestimo['codigo_barras']);
                     if ($idxExNovo === null) { setFlash('Código de barras não encontrado.'); break; }
+                    if ($formEmprestimo['status'] === 'ATIVO') {
+                        $ativosOutro = 0; $atrasoOutro = false;
+                        foreach ($_SESSION['demo_emprestimos'] as $outro) {
+                            if ((int)($outro['id'] ?? 0) === $id || ($outro['aluno_matricula'] ?? '') !== $aluno['matricula'] || ($outro['status'] ?? '') !== 'ATIVO') { continue; }
+                            $ativosOutro++;
+                            if ((string)($outro['data_prevista'] ?? '') < date('Y-m-d')) { $atrasoOutro = true; }
+                        }
+                        if ($ativosOutro >= 2) { setFlash('Limite de 2 livros por aluno atingido.'); break; }
+                        if ($atrasoOutro) { setFlash('Aluno com livro atrasado: novo empréstimo bloqueado.'); break; }
+                    }
                     $oldCodigo = (string)$emp['codigo_barras'];
                     $oldStatus = (string)$emp['status'];
                     $oldTitulo = (string)$emp['titulo'];
@@ -564,17 +664,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (empty($_SESSION['flash'])) { setFlash('Empréstimo não encontrado.'); }
         } else {
             try {
-                $stmt = $pdo->prepare("UPDATE emprestimo SET data_devolucao_prevista = :prev, status = :st WHERE id = :id");
-                $stmt->execute([':prev' => $formEmprestimo['data_prevista'], ':st' => $formEmprestimo['status'], ':id' => $id]);
-                if ($formEmprestimo['status'] === 'DEVOLVIDO') {
-                    $pdo->prepare("UPDATE exemplar ex JOIN emprestimo em ON em.exemplar_id=ex.id SET ex.status='DISPONIVEL' WHERE em.id=:id")->execute([':id' => $id]);
+                $pdo->beginTransaction();
+                $stmtEmp = $pdo->prepare('SELECT id, exemplar_id, status FROM emprestimo WHERE id = :id LIMIT 1 FOR UPDATE');
+                $stmtEmp->execute([':id' => $id]);
+                $empAtual = $stmtEmp->fetch();
+                if (!$empAtual) {
+                    $pdo->rollBack();
+                    setFlash('Empréstimo não encontrado.');
                 } else {
-                    $pdo->prepare("UPDATE exemplar ex JOIN emprestimo em ON em.exemplar_id=ex.id SET ex.status='EMPRESTADO' WHERE em.id=:id")->execute([':id' => $id]);
+                    $stmtAlu = $pdo->prepare("SELECT id FROM aluno WHERE matricula = :mat AND situacao = 'ATIVO' LIMIT 1");
+                    $stmtAlu->execute([':mat' => $formEmprestimo['matricula']]);
+                    $alunoUpd = $stmtAlu->fetch();
+                    $stmtExUpd = $pdo->prepare('SELECT id, status FROM exemplar WHERE codigo_barras = :c LIMIT 1 FOR UPDATE');
+                    $stmtExUpd->execute([':c' => $formEmprestimo['codigo_barras']]);
+                    $exNovo = $stmtExUpd->fetch();
+                    $bloqueioUpd = null;
+                    if ($formEmprestimo['status'] === 'ATIVO' && $alunoUpd) {
+                        $stmtLimUpd = $pdo->prepare("SELECT COUNT(*) FROM emprestimo WHERE aluno_id = :aid AND status = 'ATIVO' AND id <> :id");
+                        $stmtLimUpd->execute([':aid' => (int)$alunoUpd['id'], ':id' => $id]);
+                        if ((int)$stmtLimUpd->fetchColumn() >= 2) {
+                            $bloqueioUpd = 'Limite de 2 livros por aluno atingido.';
+                        } else {
+                            $stmtAtrUpd = $pdo->prepare("SELECT COUNT(*) FROM emprestimo WHERE aluno_id = :aid AND status = 'ATIVO' AND id <> :id AND data_devolucao_prevista < CURDATE()");
+                            $stmtAtrUpd->execute([':aid' => (int)$alunoUpd['id'], ':id' => $id]);
+                            if ((int)$stmtAtrUpd->fetchColumn() > 0) { $bloqueioUpd = 'Aluno com livro atrasado: novo empréstimo bloqueado.'; }
+                        }
+                    }
+                    if (!$alunoUpd) {
+                        $pdo->rollBack();
+                        setFlash('Matrícula não encontrada ou inativa.');
+                    } elseif (!$exNovo) {
+                        $pdo->rollBack();
+                        setFlash('Código de barras não encontrado.');
+                    } elseif ($bloqueioUpd !== null) {
+                        $pdo->rollBack();
+                        setFlash($bloqueioUpd);
+                    } elseif ($exNovo['status'] !== 'DISPONIVEL' && (int)$exNovo['id'] !== (int)$empAtual['exemplar_id']) {
+                        $pdo->rollBack();
+                        setFlash('O exemplar informado não está disponível.');
+                    } else {
+                        $exprReal = $formEmprestimo['status'] === 'DEVOLVIDO'
+                            ? 'data_devolucao_real = COALESCE(data_devolucao_real, NOW())'
+                            : 'data_devolucao_real = NULL';
+                        $stmtUpd = $pdo->prepare("UPDATE emprestimo SET aluno_id = :aluno, exemplar_id = :ex, data_devolucao_prevista = :prev, status = :st, {$exprReal} WHERE id = :id");
+                        $stmtUpd->execute([':aluno' => (int)$alunoUpd['id'], ':ex' => (int)$exNovo['id'], ':prev' => $formEmprestimo['data_prevista'], ':st' => $formEmprestimo['status'], ':id' => $id]);
+                        $exAntigoId = (int)$empAtual['exemplar_id'];
+                        $exNovoId = (int)$exNovo['id'];
+                        if ($exAntigoId !== $exNovoId && (string)$empAtual['status'] === 'ATIVO') {
+                            $pdo->prepare("UPDATE exemplar SET status = 'DISPONIVEL' WHERE id = :id")->execute([':id' => $exAntigoId]);
+                        }
+                        if ($formEmprestimo['status'] === 'ATIVO') {
+                            $pdo->prepare("UPDATE exemplar SET status = 'EMPRESTADO' WHERE id = :id")->execute([':id' => $exNovoId]);
+                        } elseif ($exAntigoId === $exNovoId && (string)$empAtual['status'] === 'ATIVO') {
+                            $pdo->prepare("UPDATE exemplar SET status = 'DISPONIVEL' WHERE id = :id")->execute([':id' => $exNovoId]);
+                        }
+                        $pdo->commit();
+                        setFlash('Empréstimo atualizado com sucesso.', 'ok');
+                        header('Location: bibliotecario.php?sec=emprestimo_detalhe&id=' . $id);
+                        exit;
+                    }
                 }
-                setFlash('Empréstimo atualizado com sucesso.', 'ok');
-                header('Location: bibliotecario.php?sec=emprestimo_detalhe&id=' . $id);
-                exit;
             } catch (Throwable $erro) {
+                if ($pdo->inTransaction()) { $pdo->rollBack(); }
                 setFlash('Não foi possível atualizar o empréstimo.');
             }
         }
@@ -598,7 +749,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare("SELECT em.id, em.status, em.exemplar_id FROM emprestimo em WHERE em.id = :id LIMIT 1");
                 $stmt->execute([':id' => $id]);
                 $emp = $stmt->fetch();
+                $stmtRef = $pdo->prepare('SELECT ((SELECT COUNT(*) FROM renovacao WHERE emprestimo_id = :id) + (SELECT COUNT(*) FROM notificacao WHERE emprestimo_id = :id2))');
+                $stmtRef->execute([':id' => $id, ':id2' => $id]);
                 if (!$emp) { setFlash('Empréstimo não encontrado.'); }
+                elseif ((int)$stmtRef->fetchColumn() > 0) { setFlash('Não é possível excluir: este empréstimo possui renovações ou notificações registradas.'); }
                 else {
                     $pdo->beginTransaction();
                     if ((string)$emp['status'] === 'ATIVO') {
@@ -667,20 +821,24 @@ $atrasados = [];
 $acervoResumo = [];
 $totalEmprestimos = 0;
 $totalDevolvidos = 0;
+$totalAtrasados = 0;
+$totalTitulos = 0;
 $maisEmprestados = [];
 $atrasadosPorTurma = [];
 $movimentacaoMes = [];
 
 if ($demo) {
     foreach ($_SESSION['demo_emprestimos'] as $emp) {
-        $totalEmprestimos++;
         if ($emp['status'] === 'ATIVO') {
+            $totalEmprestimos++;
             $emprestimosAtivos[] = $emp;
             if ($emp['data_prevista'] < date('Y-m-d')) { $atrasados[] = $emp; }
         } else {
             $totalDevolvidos++;
         }
     }
+    $totalAtrasados = count($atrasados);
+    $totalTitulos = count($_SESSION['demo_livros']);
     $acervoResumo = $_SESSION['demo_livros'];
     // CRUD empréstimos (demo)
     $emprestimosCrud = $_SESSION['demo_emprestimos'];
@@ -726,9 +884,11 @@ if ($demo) {
         $acervoResumo = $pdo->query("SELECT l.id, l.titulo, l.autor, l.assunto, l.isbn, l.editora, l.ano_publicacao, COUNT(e.id) AS total, COALESCE(SUM(e.status = 'DISPONIVEL'), 0) AS disponiveis FROM livro l LEFT JOIN exemplar e ON e.livro_id = l.id GROUP BY l.id, l.titulo, l.autor, l.assunto, l.isbn, l.editora, l.ano_publicacao ORDER BY l.titulo ASC LIMIT 200")->fetchAll();
         $totalEmprestimos = (int)$pdo->query("SELECT COUNT(*) FROM emprestimo WHERE status = 'ATIVO'")->fetchColumn();
         $totalDevolvidos = (int)$pdo->query("SELECT COUNT(*) FROM emprestimo WHERE status = 'DEVOLVIDO'")->fetchColumn();
+        $totalAtrasados = (int)$pdo->query("SELECT COUNT(*) FROM emprestimo WHERE status = 'ATIVO' AND data_devolucao_prevista < CURDATE()")->fetchColumn();
+        $totalTitulos = (int)$pdo->query("SELECT COUNT(*) FROM livro")->fetchColumn();
         $maisEmprestados = $pdo->query("SELECT l.titulo, COUNT(em.id) AS total FROM emprestimo em JOIN exemplar ex ON ex.id = em.exemplar_id JOIN livro l ON l.id = ex.livro_id GROUP BY l.id, l.titulo ORDER BY total DESC, l.titulo ASC LIMIT 10")->fetchAll();
         $atrasadosPorTurma = $pdo->query("SELECT COALESCE(a.turma, 'Sem turma') AS turma, COUNT(*) AS total FROM emprestimo em JOIN aluno a ON a.id = em.aluno_id WHERE em.status = 'ATIVO' AND em.data_devolucao_prevista < CURDATE() GROUP BY a.turma ORDER BY total DESC")->fetchAll();
-        $movimentacaoMes = $pdo->query("SELECT DATE_FORMAT(data_emprestimo, '%Y-%m') AS mes, COUNT(*) AS emprestimos, SUM(status='DEVOLVIDO') AS devolucoes, 0 AS renovacoes FROM emprestimo GROUP BY DATE_FORMAT(data_emprestimo, '%Y-%m') ORDER BY mes DESC LIMIT 6")->fetchAll();
+        $movimentacaoMes = $pdo->query("SELECT mes, SUM(emprestimos) AS emprestimos, SUM(devolucoes) AS devolucoes, 0 AS renovacoes FROM (SELECT DATE_FORMAT(data_emprestimo, '%Y-%m') AS mes, COUNT(*) AS emprestimos, 0 AS devolucoes FROM emprestimo GROUP BY DATE_FORMAT(data_emprestimo, '%Y-%m') UNION ALL SELECT DATE_FORMAT(data_devolucao_real, '%Y-%m') AS mes, 0 AS emprestimos, COUNT(*) AS devolucoes FROM emprestimo WHERE data_devolucao_real IS NOT NULL GROUP BY DATE_FORMAT(data_devolucao_real, '%Y-%m')) AS mov GROUP BY mes ORDER BY mes DESC LIMIT 6")->fetchAll();
 
         // CRUD empréstimos (db)
         $emprestimosCrud = $pdo->query("SELECT em.id, a.matricula AS aluno_matricula, a.nome AS aluno_nome, a.turma, ex.codigo_barras, l.titulo, em.data_emprestimo, em.data_devolucao_prevista AS data_prevista, em.data_devolucao_real, em.status FROM emprestimo em JOIN aluno a ON a.id = em.aluno_id JOIN exemplar ex ON ex.id = em.exemplar_id JOIN livro l ON l.id = ex.livro_id ORDER BY em.data_emprestimo DESC, em.id DESC LIMIT 200")->fetchAll();

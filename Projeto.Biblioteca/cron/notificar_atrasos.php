@@ -15,6 +15,11 @@ declare(strict_types=1);
  * Agendador do Windows (diário): aponte para o php.exe com este arquivo como argumento.
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+
 date_default_timezone_set('America/Sao_Paulo');
 
 const DB_HOST = '127.0.0.1';
@@ -63,7 +68,7 @@ $sql = "
     JOIN aluno a ON a.id = e.aluno_id
     JOIN exemplar ex ON ex.id = e.exemplar_id
     JOIN livro l ON l.id = ex.livro_id
-    JOIN usuario u ON u.aluno_id = a.id AND u.ativo = 1
+    JOIN usuario u ON u.id = (SELECT MIN(u2.id) FROM usuario u2 WHERE u2.aluno_id = a.id AND u2.ativo = 1)
     LEFT JOIN notificacao n ON n.emprestimo_id = e.id
     WHERE e.status = 'ATIVO'
       AND e.data_devolucao_prevista < :hoje
@@ -134,9 +139,9 @@ foreach ($atrasados as $row) {
         $upd = $pdo->prepare('UPDATE notificacao SET enviado_em = :enviado WHERE emprestimo_id = :eid AND reforco_num = :ref');
         $upd->execute([':enviado' => $agora, ':eid' => $emprestimoId, ':ref' => $novoReforco]);
         $enviados++;
-        echo "  [OK] Emprestimo #{$emprestimoId} reforco {$novoReforco} enviado para {$destinatario}\n";
+        echo "  [OK] Empréstimo #{$emprestimoId} reforço {$novoReforco} enviado para {$destinatario}\n";
     } else {
-        echo "  [PENDENTE] Emprestimo #{$emprestimoId} reforco {$novoReforco} registrado (e-mail não enviado/configurado)\n";
+        echo "  [PENDENTE] Empréstimo #{$emprestimoId} reforço {$novoReforco} registrado (e-mail não enviado/configurado)\n";
     }
 }
 

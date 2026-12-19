@@ -11,7 +11,13 @@ if (!defined('BIBLIOTECA_BOOT')) {
     exit;
 }
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
+}
 session_start();
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: same-origin');
 date_default_timezone_set('America/Sao_Paulo');
 
 /* ============================================================
@@ -231,6 +237,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             if ($usuario !== null && password_verify($senha, $usuario['senha_hash'])) {
+                session_regenerate_id(true);
+                $_SESSION['csrf'] = bin2hex(random_bytes(32));
                 $_SESSION['user'] = [
                     'id'       => null,
                     'nome'     => $usuario['nome'],
@@ -262,6 +270,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif (!password_verify($senha, (string)$usuario['senha_hash'])) {
                     setFlash('E-mail ou senha incorretos.');
                 } else {
+                    session_regenerate_id(true);
+                    $_SESSION['csrf'] = bin2hex(random_bytes(32));
                     $_SESSION['user'] = [
                         'id'       => (int)$usuario['id'],
                         'nome'     => (string)$usuario['nome'],
@@ -280,6 +290,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($acao === 'logout') {
         $_SESSION = [];
+        if (ini_get('session.use_cookies')) {
+            setcookie(session_name(), '', time() - 42000, '/', '', false, true);
+        }
         session_destroy();
         header('Location: index.php?route=login');
         exit;
@@ -353,7 +366,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'Limite de 3 renovacoes atingido para este emprestimo.',
                 'O aluno so pode renovar seus proprios emprestimos.',
             ];
-            setFlash(in_array($msg, $conhecidas, true) ? $msg : 'Não foi possível renovar. Tente novamente.');
+            if (strpos($msg, 'Limite de 3 renovacoes') !== false) {
+                setFlash('Limite de 3 renovações atingido para este empréstimo.');
+            } elseif (strpos($msg, 'So e possivel renovar') !== false) {
+                setFlash('Só é possível renovar empréstimo vigente.');
+            } elseif (strpos($msg, 'proprios emprestimos') !== false) {
+                setFlash('Este empréstimo não pertence à sua conta.');
+            } elseif (strpos($msg, 'balcao') !== false) {
+                setFlash('A renovação no balcão deve ser feita pelo bibliotecário.');
+            } elseif (in_array($msg, $conhecidas, true)) {
+                setFlash($msg);
+            } else {
+                setFlash('Não foi possível renovar. Tente novamente.');
+            }
         }
         header('Location: index.php?route=painel');
         exit;
@@ -403,10 +428,13 @@ $rows = [];
 $meusEmprestimos = [];
 $avisos = [];
 $avisosNaoLidos = 0;
+$totalEmprestimosAtivos = 0;
+$totalAtrasadosAluno = 0;
 
 if ($route === 'catalogo') {
     try {
-        $rows = $demo ? buscarLivrosDemo($demoLivros, $campo, $q) : buscarLivros($pdo, $campo, $q);
+        $fonteDemoCatalogo = (isset($_SESSION['demo_livros']) && is_array($_SESSION['demo_livros'])) ? $_SESSION['demo_livros'] : $demoLivros;
+        $rows = $demo ? buscarLivrosDemo($fonteDemoCatalogo, $campo, $q) : buscarLivros($pdo, $campo, $q);
     } catch (Throwable $erro) {
         $rows = [];
         setFlash('Não foi possível consultar o catálogo.');
@@ -427,6 +455,13 @@ if ($route === 'painel' && $user !== null) {
     if ($demo) {
         $meusEmprestimos = $_SESSION['demo_meus_emprestimos'];
         $avisos = $_SESSION['demo_avisos'];
+        $hojeDemo = date('Y-m-d');
+        foreach ($meusEmprestimos as $empDemo) {
+            if (($empDemo['status'] ?? '') === 'ATIVO') {
+                $totalEmprestimosAtivos++;
+                if ((string)($empDemo['data_prevista'] ?? '') < $hojeDemo) { $totalAtrasadosAluno++; }
+            }
+        }
     } else {
         try {
             $stmt = $pdo->prepare(
@@ -446,6 +481,16 @@ if ($route === 'painel' && $user !== null) {
             $meusEmprestimos = $stmt->fetchAll();
         } catch (Throwable $erro) {
             $meusEmprestimos = [];
+        }
+        try {
+            $stmtTot = $pdo->prepare("SELECT COALESCE(SUM(status = 'ATIVO'), 0) AS ativos, COALESCE(SUM(status = 'ATIVO' AND data_devolucao_prevista < CURDATE()), 0) AS atrasados FROM emprestimo WHERE aluno_id = :aid");
+            $stmtTot->execute([':aid' => (int)($user['aluno_id'] ?? 0)]);
+            $totAluno = $stmtTot->fetch();
+            $totalEmprestimosAtivos = (int)($totAluno['ativos'] ?? 0);
+            $totalAtrasadosAluno = (int)($totAluno['atrasados'] ?? 0);
+        } catch (Throwable $erro) {
+            $totalEmprestimosAtivos = 0;
+            $totalAtrasadosAluno = 0;
         }
         try {
             $stmtN = $pdo->prepare('SELECT id, mensagem, criado_em, lido_em FROM notificacao WHERE usuario_id = :uid ORDER BY criado_em DESC LIMIT 20');
@@ -479,10 +524,18 @@ if ($route === 'avisos' && $user !== null) {
 // conta avisos não lidos para o badge (quando logado como aluno)
 if ($user !== null && ($user['perfil'] ?? '') === 'ALUNO') {
     garantirDemoAluno();
-    $fonteAvisos = $demo ? ($_SESSION['demo_avisos'] ?? []) : $avisos;
-    foreach ($fonteAvisos as $a) {
-        $lido = $demo ? !empty($a['lido']) : !empty($a['lido_em']);
-        if (!$lido) { $avisosNaoLidos++; }
+    if ($demo) {
+        foreach (($_SESSION['demo_avisos'] ?? []) as $a) {
+            if (empty($a['lido'])) { $avisosNaoLidos++; }
+        }
+    } else {
+        try {
+            $stmtBadge = $pdo->prepare('SELECT COUNT(*) FROM notificacao WHERE usuario_id = :uid AND lido_em IS NULL');
+            $stmtBadge->execute([':uid' => (int)($user['id'] ?? 0)]);
+            $avisosNaoLidos = (int)$stmtBadge->fetchColumn();
+        } catch (Throwable $erro) {
+            $avisosNaoLidos = 0; // tabela/coluna pode não existir ainda
+        }
     }
 }
 

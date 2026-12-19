@@ -10,16 +10,21 @@ Nesta primeira fase estão implementados:
 - Busca assíncrona com `fetch`, sem recarregar a página.
 - Mensagens amigáveis em português e layout responsivo.
 
-Login com Google, painel do aluno, renovação, cadastro de livros, relatórios e notificações ficam para as próximas fases. As decisões completas estão em [`PRODUCT.md`](PRODUCT.md) e [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md).
+Também estão implementados: painel do aluno com renovação, área do bibliotecário (cadastro de livros, empréstimos, devoluções e relatórios) e notificações de atraso com reforços a cada 21 dias. Login com Google fica para uma próxima fase. As decisões completas estão em [`PRODUCT.md`](PRODUCT.md) e [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md).
 
 ## Estrutura de arquivos
 
 ```text
-index.php                 ponto de entrada (bootstrap)
+index.php                 ponto de entrada do aluno (bootstrap)
 app.php                   lógica PHP: sessão, login, busca, banco e regras
-view.php                  HTML da interface
+view.php                  HTML da interface do aluno
+bibliotecario.php         ponto de entrada do bibliotecário (bootstrap)
+bibliotecario_app.php     lógica PHP do bibliotecário (cadastro, empréstimos, devoluções, relatórios)
+bibliotecario_view.php    HTML da interface do bibliotecário
 assets/css/style.css      estilos
 assets/js/app.js          busca assíncrona
+assets/js/bibliotecario.js interações do bibliotecário
+cron/notificar_atrasos.php rotina diária de notificações de atraso (executar via CLI)
 database/schema.sql       DDL MySQL (tabelas, triggers, views e procedure)
 docs/modelo-de-dados.md   modelo de dados e hipóteses
 PRODUCT.md                decisões do produto e roteiro do MVP
@@ -61,10 +66,16 @@ aluno@escola.test        / 123456
 biblioteca@escola.test   / 123456
 ```
 
+## Acessibilidade e responsivo
+
+- Layout adaptado ao celular: menu lateral vira gaveta com botão, cartões e formulários em uma coluna, tabelas empilhadas (sem rolagem horizontal) em telas pequenas e alvos de toque de 44px em dispositivos sensíveis ao toque.
+- Barra **Texto/Contraste** na tela de login, nas páginas institucionais e nas barras laterais: botões `A-`, `A` e `A+` ajustam o tamanho do texto (87,5% a 150%, salvo no navegador) e o botão **Contraste** ativa o alto contraste. O zoom do navegador nunca é bloqueado.
+- A fonte base usa unidades relativas (`rem`), respeitando o tamanho de fonte configurado no navegador do usuário.
+
 ## Banco de dados
 
 1. Importe `database/schema.sql` no MySQL/phpMyAdmin.
-2. Edite as constantes no topo de `app.php`:
+2. Edite as constantes no topo de `app.php` e de `bibliotecario_app.php` (mesmos valores nos dois arquivos):
 
 ```php
 const DB_HOST = '127.0.0.1';

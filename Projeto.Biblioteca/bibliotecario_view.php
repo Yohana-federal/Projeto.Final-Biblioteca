@@ -4,13 +4,16 @@ $nome = (string)($nomeUsuario ?? 'Bibliotecário');
 $iniciais = '';
 foreach (preg_split('/\s+/', trim($nome)) as $p) { if ($p !== '' && strlen($iniciais) < 2) { $iniciais .= mb_strtoupper(mb_substr($p, 0, 1, 'UTF-8')); } }
 $sec = $sec ?? 'painel';
+$tit = ['painel' => 'Visão geral', 'cadastro' => 'Cadastrar livro', 'emprestimo' => 'Registrar empréstimo', 'devolucao' => 'Registrar devolução', 'relatorios' => 'Relatórios', 'livros' => 'Livros', 'livro_detalhe' => 'Detalhes do livro', 'livro_novo' => 'Cadastrar livro', 'livro_editar' => 'Editar livro', 'emprestimos' => 'Empréstimos', 'emprestimo_detalhe' => 'Detalhes do empréstimo', 'emprestimo_novo' => 'Realizar empréstimo', 'emprestimo_editar' => 'Editar empréstimo'];
 ?>
 <!doctype html>
 <html lang="pt-BR">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Biblioteca Escolar - Painel do Bibliotecário</title>
+    <script>(function(){try{var f=localStorage.getItem('bibFontScale');if(f){document.documentElement.style.fontSize=f+'%';}if(localStorage.getItem('bibContraste')==='1'){document.documentElement.classList.add('alto-contraste');}}catch(e){}})();</script>
+    <title>Biblioteca Escolar - <?= e($tit[$sec] ?? 'Painel do Bibliotecário') ?></title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23BEA781'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%233D3128' font-family='Arial' font-weight='bold'%3EB%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -18,6 +21,7 @@ $sec = $sec ?? 'painel';
     <script src="assets/js/bibliotecario.js" defer></script>
 </head>
 <body class="page-app">
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 <div class="app-shell">
     <aside class="sidebar">
         <div class="sidebar-brand">
@@ -60,6 +64,13 @@ $sec = $sec ?? 'painel';
         </nav>
 
         <div class="sidebar-foot">
+            <div class="access-tools" role="group" aria-label="Acessibilidade: tamanho do texto e contraste">
+                <span class="access-label">Texto:</span>
+                <button type="button" class="access-btn" data-font-step="-1" aria-label="Diminuir tamanho do texto">A-</button>
+                <button type="button" class="access-btn" data-font-reset aria-label="Restaurar tamanho do texto">A</button>
+                <button type="button" class="access-btn" data-font-step="1" aria-label="Aumentar tamanho do texto">A+</button>
+                <button type="button" class="access-btn" data-contrast-toggle aria-pressed="false" aria-label="Ativar alto contraste">Contraste</button>
+            </div>
             <div class="user-chip">
                 <div class="avatar" aria-hidden="true"><?= e($iniciais !== '' ? $iniciais : 'B') ?></div>
                 <div class="user-chip-info">
@@ -84,7 +95,7 @@ $sec = $sec ?? 'painel';
                 <div>
                     <p class="eyebrow">Área do bibliotecário</p>
                     <h2 class="topbar-title"><?php
-                        $tit = ['painel' => 'Visão geral', 'cadastro' => 'Cadastrar livro', 'emprestimo' => 'Registrar empréstimo', 'devolucao' => 'Registrar devolução', 'relatorios' => 'Relatórios', 'livros' => 'Livros', 'livro_detalhe' => 'Detalhes do livro', 'livro_novo' => 'Novo livro registrado', 'livro_editar' => 'Editar livro', 'emprestimos' => 'Empréstimos', 'emprestimo_detalhe' => 'Detalhes do empréstimo', 'emprestimo_novo' => 'Realizar empréstimo', 'emprestimo_editar' => 'Editar empréstimo'];
+                        $tit = ['painel' => 'Visão geral', 'cadastro' => 'Cadastrar livro', 'emprestimo' => 'Registrar empréstimo', 'devolucao' => 'Registrar devolução', 'relatorios' => 'Relatórios', 'livros' => 'Livros', 'livro_detalhe' => 'Detalhes do livro', 'livro_novo' => 'Cadastrar livro', 'livro_editar' => 'Editar livro', 'emprestimos' => 'Empréstimos', 'emprestimo_detalhe' => 'Detalhes do empréstimo', 'emprestimo_novo' => 'Realizar empréstimo', 'emprestimo_editar' => 'Editar empréstimo'];
                         echo e($tit[$sec] ?? 'Painel');
                     ?></h2>
                 </div>
@@ -94,18 +105,18 @@ $sec = $sec ?? 'painel';
             </div>
         </header>
 
-        <main class="content">
+        <main class="content" id="conteudo" tabindex="-1">
             <?= $flashHtml ?>
 
             <?php if ($sec === 'livros'): ?>
                 <div class="page-head">
                     <div>
                         <p class="eyebrow">Acervo</p>
-                        <h3 class="page-title">Empréstimos realizados</h3>
+                        <h3 class="page-title">Livros cadastrados</h3>
                         <p class="card-sub">Clique no título para ver os detalhes. Use os ícones para editar ou excluir.</p>
                     </div>
                     <div class="page-head-actions">
-                        <a class="btn-primary" href="bibliotecario.php?sec=livro_novo">Novo livro registrado</a>
+                        <a class="btn-primary" href="bibliotecario.php?sec=livro_novo">Novo livro</a>
                     </div>
                 </div>
 
@@ -125,14 +136,14 @@ $sec = $sec ?? 'painel';
                                     <td><?= $disp > 0 ? '<span class="status ok">'.$disp.'/'.$total.'</span>' : '<span class="status indisponivel">'.$disp.'/'.$total.'</span>' ?></td>
                                     <td class="col-acoes">
                                         <div class="row-actions">
-                                            <a class="icon-btn" href="bibliotecario.php?sec=livro_editar&id=<?= $idL ?>" title="Editar" aria-label="Editar">
+                                            <a class="icon-btn" href="bibliotecario.php?sec=livro_editar&id=<?= $idL ?>" title="Editar" aria-label="Editar: <?= e((string)$livro['titulo']) ?>">
                                                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4l10.2-10.2a1 1 0 0 0 0-1.4l-2.6-2.6a1 1 0 0 0-1.4 0L4 16v4Z" stroke="currentColor" stroke-width="1.7"/><path d="m12.5 6.5 3 3" stroke="currentColor" stroke-width="1.7"/></svg>
                                             </a>
                                             <form method="post" action="bibliotecario.php?sec=livros" class="inline-form" onsubmit="return confirm('Excluir este livro? Esta ação não pode ser desfeita.');">
                                                 <input type="hidden" name="acao" value="livro_excluir">
                                                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                                                 <input type="hidden" name="id" value="<?= $idL ?>">
-                                                <button type="submit" class="icon-btn icon-btn-danger" title="Excluir" aria-label="Excluir">
+                                                <button type="submit" class="icon-btn icon-btn-danger" title="Excluir" aria-label="Excluir: <?= e((string)$livro['titulo']) ?>">
                                                     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Z" stroke="currentColor" stroke-width="1.7"/><path d="M9 7V5h6v2M10 11v5m4-5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
                                                 </button>
                                             </form>
@@ -182,7 +193,7 @@ $sec = $sec ?? 'painel';
                     <div class="card-header">
                         <div>
                             <p class="eyebrow">Acervo</p>
-                            <h3 class="card-title"><?= $sec === 'livro_editar' ? 'Editar livro' : 'Novo livro registrado' ?></h3>
+                            <h3 class="card-title"><?= $sec === 'livro_editar' ? 'Editar livro' : 'Novo livro' ?></h3>
                             <p class="card-sub"><?= $sec === 'livro_editar' ? 'Atualize os dados do livro.' : 'Preencha os dados do título para cadastrá-lo no acervo.' ?></p>
                         </div>
                     </div>
@@ -231,15 +242,15 @@ $sec = $sec ?? 'painel';
                 <div class="stats-grid">
                     <div class="stat-card">
                         <div class="stat-icon stat-icon-blue" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M7 4.5h7l4 4V17A2.5 2.5 0 0 1 15.5 19.5h-8A2.5 2.5 0 0 1 5 17V7a2.5 2.5 0 0 1 2-2.45Z" stroke="currentColor" stroke-width="1.6"/><path d="M14 4.5V9h4" stroke="currentColor" stroke-width="1.6"/></svg></div>
-                        <div><div class="stat-label">Empréstimos ativos</div><div class="stat-value"><?= count($emprestimosAtivos) ?></div></div>
+                        <div><div class="stat-label">Empréstimos ativos</div><div class="stat-value"><?= (int)$totalEmprestimos ?></div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon <?= count($atrasados) > 0 ? 'stat-icon-red' : 'stat-icon-green' ?>" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v4l2.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
-                        <div><div class="stat-label">Atrasados</div><div class="stat-value <?= count($atrasados) > 0 ? 'text-danger' : '' ?>"><?= count($atrasados) ?></div></div>
+                        <div class="stat-icon <?= (int)$totalAtrasados > 0 ? 'stat-icon-red' : 'stat-icon-green' ?>" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v4l2.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+                        <div><div class="stat-label">Atrasados</div><div class="stat-value <?= (int)$totalAtrasados > 0 ? 'text-danger' : '' ?>"><?= (int)$totalAtrasados ?></div></div>
                     </div>
                     <div class="stat-card">
                         <div class="stat-icon stat-icon-amber" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h14M5 18h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
-                        <div><div class="stat-label">Títulos no acervo</div><div class="stat-value"><?= count($acervoResumo) ?></div></div>
+                        <div><div class="stat-label">Títulos no acervo</div><div class="stat-value"><?= (int)$totalTitulos ?></div></div>
                     </div>
                 </div>
 
@@ -249,7 +260,7 @@ $sec = $sec ?? 'painel';
                             <h3 class="card-title">Empréstimos ativos</h3>
                             <p class="card-sub">Acompanhe os empréstimos em andamento e identifique atrasos.</p>
                         </div>
-                        <a class="btn-secondary" href="bibliotecario.php?sec=emprestimo">Novo empréstimo</a>
+                        <a class="btn-secondary" href="bibliotecario.php?sec=emprestimo_novo">Novo empréstimo</a>
                     </div>
                     <div class="table-wrap">
                         <table class="table">
@@ -349,7 +360,7 @@ $sec = $sec ?? 'painel';
                         <p class="card-sub">Clique em um item para ver os detalhes. Use os ícones para editar ou excluir.</p>
                     </div>
                     <div class="page-head-actions">
-                        <a class="btn-primary" href="bibliotecario.php?sec=emprestimo_novo">Empréstimo realizado</a>
+                        <a class="btn-primary" href="bibliotecario.php?sec=emprestimo_novo">Novo empréstimo</a>
                     </div>
                 </div>
 
@@ -359,7 +370,7 @@ $sec = $sec ?? 'painel';
                             <thead><tr><th>Aluno</th><th>Livro</th><th>Código de barras</th><th>Empréstimo</th><th>Prevista</th><th>Status</th><th class="col-acoes">Ações</th></tr></thead>
                             <tbody>
                             <?php if (empty($emprestimosCrud)): ?>
-                                <tr><td colspan="7" class="vazio"><div class="empty-state"><div class="empty-title">Nenhum empréstimo registrado</div><div class="empty-sub">Clique em "Empréstimo realizado" para registrar o primeiro.</div></div></td></tr>
+                                <tr><td colspan="7" class="vazio"><div class="empty-state"><div class="empty-title">Nenhum empréstimo registrado</div><div class="empty-sub">Clique em "Novo empréstimo" para registrar o primeiro.</div></div></td></tr>
                             <?php else: foreach ($emprestimosCrud as $emp): $idE=(int)($emp['id'] ?? 0); $atraso = (($emp['status'] ?? '') === 'ATIVO' && (string)($emp['data_prevista'] ?? '') < date('Y-m-d')); ?>
                                 <tr>
                                     <td><a class="table-link" href="bibliotecario.php?sec=emprestimo_detalhe&id=<?= $idE ?>"><?= e((string)($emp['aluno_nome'] ?? 'Aluno')) ?></a><div class="muted" style="font-size:.74rem; margin-top:2px;">Matrícula: <span class="mono"><?= e((string)($emp['aluno_matricula'] ?? '')) ?></span></div></td>
@@ -370,14 +381,14 @@ $sec = $sec ?? 'painel';
                                     <td><?php if (($emp['status'] ?? '') === 'DEVOLVIDO'): ?><span class="status" style="background:#EEE6D7;color:#6B5A49;">Devolvido</span><?php elseif ($atraso): ?><span class="status atrasado">Atrasado</span><?php else: ?><span class="status ok">Ativo</span><?php endif; ?></td>
                                     <td class="col-acoes">
                                         <div class="row-actions">
-                                            <a class="icon-btn" href="bibliotecario.php?sec=emprestimo_editar&id=<?= $idE ?>" title="Editar" aria-label="Editar">
+                                            <a class="icon-btn" href="bibliotecario.php?sec=emprestimo_editar&id=<?= $idE ?>" title="Editar" aria-label="Editar empréstimo de <?= e((string)($emp['aluno_nome'] ?? 'Aluno')) ?> (<?= e((string)($emp['aluno_matricula'] ?? '')) ?>)">
                                                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4l10.2-10.2a1 1 0 0 0 0-1.4l-2.6-2.6a1 1 0 0 0-1.4 0L4 16v4Z" stroke="currentColor" stroke-width="1.7"/><path d="m12.5 6.5 3 3" stroke="currentColor" stroke-width="1.7"/></svg>
                                             </a>
                                             <form method="post" action="bibliotecario.php?sec=emprestimos" class="inline-form" onsubmit="return confirm('Excluir este empréstimo? Esta ação não pode ser desfeita.');">
                                                 <input type="hidden" name="acao" value="emprestimo_excluir">
                                                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                                                 <input type="hidden" name="id" value="<?= $idE ?>">
-                                                <button type="submit" class="icon-btn icon-btn-danger" title="Excluir" aria-label="Excluir">
+                                                <button type="submit" class="icon-btn icon-btn-danger" title="Excluir" aria-label="Excluir empréstimo de <?= e((string)($emp['aluno_nome'] ?? 'Aluno')) ?> (<?= e((string)($emp['aluno_matricula'] ?? '')) ?>)">
                                                     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Z" stroke="currentColor" stroke-width="1.7"/><path d="M9 7V5h6v2M10 11v5m4-5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
                                                 </button>
                                             </form>
@@ -460,7 +471,7 @@ $sec = $sec ?? 'painel';
                             <?php endif; ?>
                             <div class="field-full form-actions">
                                 <?php if ($sec === 'emprestimo_novo'): ?>
-                                    <button type="submit" name="acao" value="buscar_matricula" class="btn-secondary">Buscar matrícula</button>
+                                    <button type="submit" name="acao" value="buscar_matricula" class="btn-secondary" formnovalidate>Buscar matrícula</button>
                                     <button type="submit" name="acao" value="emprestimo_criar" class="btn-primary">Confirmar empréstimo</button>
                                 <?php else: ?>
                                     <button type="submit" name="acao" value="emprestimo_atualizar" class="btn-primary">Salvar alterações</button>
@@ -517,7 +528,7 @@ $sec = $sec ?? 'painel';
                                 <input id="codigo_barras_emp" name="codigo_barras" type="text" value="<?= e($formEmprestimo['codigo_barras']) ?>" placeholder="Leia ou digite o código">
                             </div>
                             <div class="field-full form-actions">
-                                <button type="submit" name="acao" value="buscar_matricula" class="btn-secondary">Buscar matrícula</button>
+                                <button type="submit" name="acao" value="buscar_matricula" class="btn-secondary" formnovalidate>Buscar matrícula</button>
                                 <button type="submit" name="acao" value="registrar_emprestimo" class="btn-primary">Confirmar empréstimo</button>
                             </div>
                         </form>
@@ -603,15 +614,15 @@ $sec = $sec ?? 'painel';
                 <div class="stats-grid" style="margin-bottom:20px;">
                     <div class="stat-card">
                         <div class="stat-icon stat-icon-blue" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M5 19V9m7 10V5m7 14v-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
-                        <div><div class="stat-label">Empréstimos ativos</div><div class="stat-value"><?= count($emprestimosAtivos) ?></div></div>
+                        <div><div class="stat-label">Empréstimos ativos</div><div class="stat-value"><?= (int)$totalEmprestimos ?></div></div>
                     </div>
                     <div class="stat-card">
                         <div class="stat-icon stat-icon-green" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4 10-9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
                         <div><div class="stat-label">Devolvidos</div><div class="stat-value"><?= (int)$totalDevolvidos ?></div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon stat-icon-red" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v4l2.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
-                        <div><div class="stat-label">Atrasados</div><div class="stat-value <?= count($atrasados) > 0 ? 'text-danger' : '' ?>"><?= count($atrasados) ?></div></div>
+                        <div class="stat-icon <?= (int)$totalAtrasados > 0 ? 'stat-icon-red' : 'stat-icon-green' ?>" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v4l2.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+                        <div><div class="stat-label">Atrasados</div><div class="stat-value <?= (int)$totalAtrasados > 0 ? 'text-danger' : '' ?>"><?= (int)$totalAtrasados ?></div></div>
                     </div>
                 </div>
 
@@ -691,7 +702,7 @@ $sec = $sec ?? 'painel';
 
         <footer class="footer">
             <span>Biblioteca Escolar</span>
-            <span class="footer-sep">€š</span>
+            <span class="footer-sep">·</span>
             <span>Painel do bibliotecário</span>
         </footer>
     </div>

@@ -234,6 +234,9 @@ BEGIN
      AND NEW.data_devolucao_real IS NULL THEN
     SET NEW.data_devolucao_real = NOW();
   END IF;
+  IF NEW.status = 'ATIVO' THEN
+    SET NEW.data_devolucao_real = NULL;
+  END IF;
 END$$
 
 CREATE TRIGGER trg_emprestimo_after_update
@@ -381,9 +384,17 @@ SELECT mes,
 FROM (
   SELECT DATE_FORMAT(data_emprestimo, '%Y-%m') AS mes,
          COUNT(*) AS emprestimos,
-         SUM(data_devolucao_real IS NOT NULL) AS devolucoes,
+         0 AS devolucoes,
          0 AS renovacoes
   FROM emprestimo
+  GROUP BY mes
+  UNION ALL
+  SELECT DATE_FORMAT(data_devolucao_real, '%Y-%m') AS mes,
+         0 AS emprestimos,
+         COUNT(*) AS devolucoes,
+         0 AS renovacoes
+  FROM emprestimo
+  WHERE data_devolucao_real IS NOT NULL
   GROUP BY mes
   UNION ALL
   SELECT DATE_FORMAT(criado_em, '%Y-%m') AS mes,

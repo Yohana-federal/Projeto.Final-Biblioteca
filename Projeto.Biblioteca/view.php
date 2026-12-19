@@ -5,6 +5,8 @@ if (!defined('BIBLIOTECA_BOOT')) {
 }
 $nome = (string)($user['nome'] ?? '');
 $perfil = (string)($user['perfil'] ?? '');
+$titulosPagina = ['login' => 'Entrar', 'catalogo' => 'Catálogo', 'painel' => 'Meus empréstimos', 'avisos' => 'Avisos', 'quem-somos' => 'Quem somos', 'como-chegar' => 'Como chegar'];
+$tituloPagina = $titulosPagina[$route] ?? '';
 $iniciais = '';
 foreach (preg_split('/\s+/', trim($nome)) as $p) {
     if ($p !== '' && strlen($iniciais) < 2) { $iniciais .= mb_strtoupper(mb_substr($p, 0, 1, 'UTF-8')); }
@@ -15,7 +17,9 @@ foreach (preg_split('/\s+/', trim($nome)) as $p) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Biblioteca Escolar</title>
+    <script>(function(){try{var f=localStorage.getItem('bibFontScale');if(f){document.documentElement.style.fontSize=f+'%';}if(localStorage.getItem('bibContraste')==='1'){document.documentElement.classList.add('alto-contraste');}}catch(e){}})();</script>
+    <title>Biblioteca Escolar<?= $tituloPagina !== '' ? ' - ' . e($tituloPagina) : '' ?></title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23BEA781'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%233D3128' font-family='Arial' font-weight='bold'%3EB%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -23,10 +27,18 @@ foreach (preg_split('/\s+/', trim($nome)) as $p) {
     <script src="assets/js/app.js" defer></script>
 </head>
 <body class="<?= $user === null ? 'page-login' : 'page-app' ?>">
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 
-<?php if ($user === null): ?>
+<?php if ($user === null && !in_array($route, ['quem-somos', 'como-chegar'], true)): ?>
     <div class="login-shell">
-        <div class="login-panel">
+        <div class="login-panel" role="main" tabindex="-1" id="conteudo">
+            <div class="access-tools" role="group" aria-label="Acessibilidade: tamanho do texto e contraste">
+                <span class="access-label">Texto:</span>
+                <button type="button" class="access-btn" data-font-step="-1" aria-label="Diminuir tamanho do texto">A-</button>
+                <button type="button" class="access-btn" data-font-reset aria-label="Restaurar tamanho do texto">A</button>
+                <button type="button" class="access-btn" data-font-step="1" aria-label="Aumentar tamanho do texto">A+</button>
+                <button type="button" class="access-btn" data-contrast-toggle aria-pressed="false" aria-label="Ativar alto contraste">Contraste</button>
+            </div>
             <div class="login-brand">
                 <div class="brand-mark" aria-hidden="true">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M12 6.5c-1.5-1.1-3.5-1.75-5.5-1.75H4.25A1.75 1.75 0 0 0 2.5 6.5v10.75c0 .966.784 1.75 1.75 1.75H6.5c2 0 4 .65 5.5 1.75m0-14.25c1.5-1.1 3.5-1.75 5.5-1.75h2.25c.966 0 1.75.784 1.75 1.75v10.75a1.75 1.75 0 0 1-1.75 1.75H17.5c-2 0-4 .65-5.5 1.75m0-14.25V20.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -78,7 +90,14 @@ foreach (preg_split('/\s+/', trim($nome)) as $p) {
 
 <?php elseif (in_array($route, ['quem-somos','como-chegar'], true)): ?>
     <div class="login-shell">
-        <div class="login-panel">
+        <div class="login-panel" role="main" tabindex="-1" id="conteudo">
+            <div class="access-tools" role="group" aria-label="Acessibilidade: tamanho do texto e contraste">
+                <span class="access-label">Texto:</span>
+                <button type="button" class="access-btn" data-font-step="-1" aria-label="Diminuir tamanho do texto">A-</button>
+                <button type="button" class="access-btn" data-font-reset aria-label="Restaurar tamanho do texto">A</button>
+                <button type="button" class="access-btn" data-font-step="1" aria-label="Aumentar tamanho do texto">A+</button>
+                <button type="button" class="access-btn" data-contrast-toggle aria-pressed="false" aria-label="Ativar alto contraste">Contraste</button>
+            </div>
             <div class="login-brand">
                 <div class="brand-mark" aria-hidden="true">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M12 6.5c-1.5-1.1-3.5-1.75-5.5-1.75H4.25A1.75 1.75 0 0 0 2.5 6.5v10.75c0 .966.784 1.75 1.75 1.75H6.5c2 0 4 .65 5.5 1.75m0-14.25c1.5-1.1 3.5-1.75 5.5-1.75h2.25c.966 0 1.75.784 1.75 1.75v10.75a1.75 1.75 0 0 1-1.75 1.75H17.5c-2 0-4 .65-5.5 1.75m0-14.25V20.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -108,6 +127,7 @@ foreach (preg_split('/\s+/', trim($nome)) as $p) {
                         <p><strong style="color:var(--ink);">Contato:</strong> procure a equipe da biblioteca no balcão.</p>
                     </div>
                 <?php endif; ?>
+                <?= $flashHtml ?>
                 <div style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;">
                     <a class="btn-primary" href="index.php?route=login" style="text-decoration:none;">Entrar no sistema</a>
                     <a class="btn-secondary" href="index.php?route=<?= $route === 'quem-somos' ? 'como-chegar' : 'quem-somos' ?>" style="text-decoration:none;"><?= $route === 'quem-somos' ? 'Como chegar' : 'Quem somos' ?></a>
@@ -151,6 +171,13 @@ foreach (preg_split('/\s+/', trim($nome)) as $p) {
             </nav>
 
             <div class="sidebar-foot">
+                <div class="access-tools" role="group" aria-label="Acessibilidade: tamanho do texto e contraste">
+                    <span class="access-label">Texto:</span>
+                    <button type="button" class="access-btn" data-font-step="-1" aria-label="Diminuir tamanho do texto">A-</button>
+                    <button type="button" class="access-btn" data-font-reset aria-label="Restaurar tamanho do texto">A</button>
+                    <button type="button" class="access-btn" data-font-step="1" aria-label="Aumentar tamanho do texto">A+</button>
+                    <button type="button" class="access-btn" data-contrast-toggle aria-pressed="false" aria-label="Ativar alto contraste">Contraste</button>
+                </div>
                 <div class="user-chip">
                     <div class="avatar" aria-hidden="true"><?= e($iniciais !== '' ? $iniciais : 'U') ?></div>
                     <div class="user-chip-info">
@@ -190,20 +217,18 @@ foreach (preg_split('/\s+/', trim($nome)) as $p) {
                 </div>
             </header>
 
-            <main class="content">
+            <main class="content" id="conteudo" tabindex="-1">
                 <?= $flashHtml ?>
 
                 <?php if ($route === 'painel'): ?>
                     <?php
-                        $ativos = array_values(array_filter($meusEmprestimos, fn($e) => ($e['status'] ?? '') === 'ATIVO'));
-                        $atrasadosCount = 0;
                         $hoje = date('Y-m-d');
-                        foreach ($ativos as $emp) { if ((string)($emp['data_prevista'] ?? '') < $hoje) { $atrasadosCount++; } }
+                        $atrasadosCount = (int)$totalAtrasadosAluno;
                     ?>
                     <div class="stats-grid">
                         <div class="stat-card">
                             <div class="stat-icon stat-icon-blue" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M7 4.5h7l4 4V17A2.5 2.5 0 0 1 15.5 19.5h-8A2.5 2.5 0 0 1 5 17V7a2.5 2.5 0 0 1 2-2.45Z" stroke="currentColor" stroke-width="1.6"/><path d="M14 4.5V9h4" stroke="currentColor" stroke-width="1.6"/></svg></div>
-                            <div><div class="stat-label">Empréstimos ativos</div><div class="stat-value"><?= count($ativos) ?></div></div>
+                            <div><div class="stat-label">Empréstimos ativos</div><div class="stat-value"><?= (int)$totalEmprestimosAtivos ?></div></div>
                         </div>
                         <div class="stat-card">
                             <div class="stat-icon <?= $atrasadosCount > 0 ? 'stat-icon-red' : 'stat-icon-green' ?>" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v4l2.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
@@ -257,7 +282,7 @@ foreach (preg_split('/\s+/', trim($nome)) as $p) {
                                             <td>
                                                 <div class="book-cell">
                                                     <div class="book-title"><?= e((string)($emp['titulo'] ?? '')) ?></div>
-                                                    <div class="book-meta"><?= e((string)($emp['autor'] ?? '')) ?><?php if (!empty($emp['codigo_barras'])): ?> · <span class="mono"><?= e((string)$emp['codigo_barras']) ?></span><?php endif; ?></div>
+                                                    <div class="book-meta"><?= e((string)($emp['autor'] ?? '')) ?><?php if (!empty($emp['codigo_barras'])): ?><?= !empty($emp['autor']) ? ' · ' : '' ?><span class="mono"><?= e((string)$emp['codigo_barras']) ?></span><?php endif; ?></div>
                                                 </div>
                                             </td>
                                             <td><?= e(fmtData((string)($emp['data_emprestimo'] ?? ''))) ?></td>
@@ -367,14 +392,15 @@ foreach (preg_split('/\s+/', trim($nome)) as $p) {
                                     <?php
                                         $lido = $demo ? !empty($aviso['lido']) : !empty($aviso['lido_em']);
                                         $dataAviso = (string)($aviso['criado_em'] ?? '');
+                                        $tsAviso = $dataAviso !== '' ? strtotime($dataAviso) : false;
                                     ?>
                                     <li class="notice <?= $lido ? 'notice-read' : 'notice-unread' ?>">
                                         <div class="notice-dot" aria-hidden="true"></div>
                                         <div class="notice-body">
                                             <div class="notice-msg"><?= e((string)($aviso['mensagem'] ?? '')) ?></div>
-                                            <div class="notice-meta"><?= e($dataAviso !== '' ? date('d/m/Y H:i', strtotime($dataAviso)) : '') ?></div>
+                                            <div class="notice-meta"><?= e($tsAviso !== false ? date('d/m/Y H:i', $tsAviso) : '') ?></div>
                                         </div>
-                                        <?php if (!$lido && $demo): ?>
+                                        <?php if (!$lido): ?>
                                             <form method="post" action="index.php?route=avisos" class="notice-action">
                                                 <input type="hidden" name="acao" value="marcar_aviso_lido">
                                                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
